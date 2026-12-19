@@ -5,3 +5,6 @@ screenshots-e2e/
 *.log.err
 .DS_Store
 Thumbs.db
+
+plugin/builtin/roles/.invalid/
+
