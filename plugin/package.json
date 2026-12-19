@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-team-console",
-  "version": "0.10.39",
+  "version": "0.10.41",
   "private": true,
   "type": "module",
   "description": "Team console for DSH: a sidebar panel plus the persistence layer (atomic writes, revision CAS, quarantine, layoutVersion, audit window) that the prototype UI will be wired to.",

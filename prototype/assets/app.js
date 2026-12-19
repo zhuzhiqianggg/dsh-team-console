@@ -155,12 +155,12 @@
     if (route.name === 'architecture') return '架构';
     return '团队';
   }
-  function updateNav(route) {
   // 语言：唯一判定入口（updateNav 与 applyLanguage 共用）
   function isEnglish() {
     return ((new URLSearchParams(location.search).get('lang')) || localStorage.getItem('team-console:lang') || 'zh') === 'en';
   }
-  const en = isEnglish();
+  function updateNav(route) {
+    const en = isEnglish();
     // team 详情归属「团队」，其余按路由名对齐导航项（chat / roles / data / teams）
     const active = route.name === 'team' || route.name === 'chat' ? 'teams'
       : route.name === 'project' || route.name === 'projects' || route.name === 'project-new' ? 'projects'

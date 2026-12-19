@@ -94,3 +94,5 @@
 | Batch3 | 统一 UI 栈、拆 launch/store、类型/DI、打包边界 | **15–20 人日** | 产品决策 + 独立设计与迁移方案 |
 
 *建议顺序：B1-1/2/3/4/6（纯代码）→ B1-5/7（视觉+测试）→ B2-1/3/5（低耦合拆分）→ B2-2/4/6/7/8 → Batch3 另行立项。*
+
+> **Batch1 Host/守卫进展（t212，0.10.41）**：B1-4（`lib/run-states.js` 统一 5 处，超集未动）、B1-6（`scripts/check-public-assets.mjs` 已接入 `verify`，5 项检查）、B1-7（`test/t210-helpers.test.mjs` 覆盖 run-states 与 check-public 逻辑）已完成；B1-1/2/3/5 属前端，留给 ui 批次。
