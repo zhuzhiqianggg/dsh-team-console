@@ -14,7 +14,7 @@
 ## 2. 开发改动后的固定流程
 
 ```powershell
-cd D:\Project\dsh-team-console\plugin
+cd D:\_Projects\ai\dsh-team-console\plugin
 
 # 1) 改前端（prototype/）后：升 UI 版本戳、构建 client
 #    ui/assembly.js 里 iframe src 的 -t<n> 与 prototype/index.html 的 ?v= 同步

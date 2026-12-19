@@ -35,7 +35,7 @@ const PROJECT_LEAK_PATTERNS = [
   { re: /\/(Users|home|mnt|opt|srv|var)\/[^\s，。；;]*/, label: 'POSIX 绝对路径' },
   { re: /\bws1_[0-9a-f]{12}\b/, label: 'projectKey' },
   { re: /\bprojectKey\b/i, label: 'projectKey 字段' },
-  { re: /D:[\\/]Projects?[\\/]|_planning[\\/]|\.dsh[\\/]|agent-roles[\\/]/i, label: '本机项目/DSH 路径' },
+  { re: /D:[\\/]_?Projects?[\\/]|_planning[\\/]|\.dsh[\\/]|agent-roles[\\/]/i, label: '本机项目/DSH 路径' },
 ]
 
 /** 返回命中的 project-leak 描述，或 null。 */

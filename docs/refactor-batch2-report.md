@@ -1,6 +1,6 @@
 # Batch2 重构收口报告
 
-> 范围：`D:\Project\dsh-team-console`（Host + prototype）
+> 范围：`D:\_Projects\ai\dsh-team-console`（Host + prototype）
 > 原则：行为不变、API/数据格式/路由/文案不变；每步 verify + 基线回归，失败回滚。
 > 提交区间：`e8ed7a0` … `06e0efc`
 
