@@ -84,20 +84,21 @@
   let liveCache = { at: 0, data: null, promise: null };
   const statusCore = TC.core.status.create({ state, U, render, titleFor, refreshPendingApprovals, refreshStatusExtras, openActivityPanel, refreshAgentSummary, refreshHealthLights });
   const projectsCore = TC.views.projects.create({ state, U, M, A });
-  const projectsPage = (app, query) => projectsCore.projectsPage(app, query);
-  const newProjectPage = app => projectsCore.newProjectPage(app);
-  const projectWorkspace = (app, key, tab) => projectsCore.projectWorkspace(app, key, tab);
-  const routerCore = TC.core.router.create({ render, navigate: path => app.navigate(path) });
+  function projectsPage(app, query) { return projectsCore.projectsPage(app, query); }
+  function newProjectPage(app) { return projectsCore.newProjectPage(app); }
+  function projectWorkspace(app, key, tab) { return projectsCore.projectWorkspace(app, key, tab); }
+  const routerCore = TC.core.router.create({ state, U, TC, M, A, projectsPage, newProjectPage, projectWorkspace, sessionsPage, architecturePage, errorView, bootErrorView, scrubRemoteSimulation, applyLanguage, saveUI, renderNotices, renderStatusBar, renderStatusStrip, renderRightRail, renderStaleBanner, updateNav, refreshPendingApprovals, refreshStatusExtras, openActivityPanel, refreshAgentSummary, refreshHealthLights, navigate: path => app.navigate(path) });
+  function render(force) { return routerCore.render(force); }
   function parseHash() { return routerCore.parseHash(); }
   function titleFor(route) { return routerCore.titleFor(route); }
   // 状态栏文案仍由 core/status.js 渲染：Host teamConsole · <resource version>
   const dialogsCore = TC.core.dialogs.create({ app, state, U, openCreateTeam });
-  const renderStaleBanner = () => statusCore.renderStaleBanner();
-  const renderStatusBar = () => statusCore.renderStatusBar();
-  const renderRightRail = route => statusCore.renderRightRail(route);
-  const renderStatusStrip = () => statusCore.renderStatusStrip();
-  const focusCommand = () => dialogsCore.focusCommand();
-  const showHelp = () => dialogsCore.showHelp();
+  function renderStaleBanner() { return statusCore.renderStaleBanner(); }
+  function renderStatusBar() { return statusCore.renderStatusBar(); }
+  function renderRightRail(route) { return statusCore.renderRightRail(route); }
+  function renderStatusStrip() { return statusCore.renderStatusStrip(); }
+  function focusCommand() { return dialogsCore.focusCommand(); }
+  function showHelp() { return dialogsCore.showHelp(); }
 
   // -------------------------------------------------------------- theme
   function currentTheme() {
@@ -237,143 +238,7 @@
     return page;
   }
 
-  function render(force) {
-    if (!state.host || !state.host.booted) return;
-    if (TC.views && TC.views.board && TC.views.board.stopAuto) TC.views.board.stopAuto();
-    if (TC.views && TC.views.collab && TC.views.collab.closeDrawer) TC.views.collab.closeDrawer();
-    const main = document.getElementById('main');
-    if (!main) return;
-    const route = parseHash();
-    // 项目内对话：路由只带 projectKey + memberId，团队从项目解析
-    if (route.name === 'chat' && route.projectKey && !route.teamId) {
-      const cache = app.ui.chatTeamCache || (app.ui.chatTeamCache = {});
-      if (cache[route.projectKey]) {
-        route.teamId = cache[route.projectKey];
-      } else {
-        state.host.projects.get({ projectKey: route.projectKey }).then(res => {
-          const teamId = (res && res.team && res.team.id) || (res && res.project && res.project.teamId) || null;
-          if (teamId) { cache[route.projectKey] = teamId; render(true); }
-        }).catch(() => { /* 保持当前页 */ });
-        return;
-      }
-    }
-    if (route.name === 'teams' && route.selectTeamId) {
-      // /teams/:id 在左树里选中该团队
-      app.ui.treeTeamId = route.selectTeamId;
-      app.ui.treeMemberId = null;
-    }
-    if (route.name === 'roles') {
-      try { history.replaceState(null, '', '#/teams'); } catch (err) { location.hash = '#/teams'; }
-      return render(false);
-    }
-    if (route.name === 'team' && route.tab === 'projects') {
-      try { history.replaceState(null, '', '#/projects?team=' + route.teamId); } catch (err) { location.hash = '#/projects?team=' + route.teamId; }
-      return render(false);
-    }
-    // 旧会话路由（#/chat/:team/:member）不再作为一级入口：按团队接管项目解析到项目内会话
-    if (route.name === 'chat' && !route.projectKey && state.host && state.host.projects && typeof state.host.projects.list === 'function') {
-      state.host.projects.list({}).then(list => {
-        const mine = (Array.isArray(list) ? list : []).filter(item => item.teamId === route.teamId);
-        const target = mine.length === 1
-          ? '#/projects/' + mine[0].projectKey + '/sessions/' + route.memberId
-          : '#/projects' + (route.teamId ? '?team=' + route.teamId : '');
-        app.navigate(target);
-      }).catch(() => app.navigate('#/projects'));
-      return;
-    }
-    if (route.name === 'team' && ['runs', 'board', 'messages', 'chat', 'projects'].includes(route.tab)) {
-      const snapshot = state.host.snapshot();
-      const run = (snapshot.runs || []).filter(r => r.teamId === route.teamId).sort((a, b) => M.timeValue(b.startedAt) - M.timeValue(a.startedAt))[0];
-      if (run && run.projectKey) {
-        const next = '#/projects/' + run.projectKey + (route.tab === 'board' ? '/runs?tab=board' : route.tab === 'messages' || route.tab === 'chat' ? '/sessions' : '/runs');
-        try { history.replaceState(null, '', next); } catch (err) { location.hash = next; }
-        return render(false);
-      }
-      // 没有关联运行：用 projects.list 反查该团队接管的项目（异步，不阻塞渲染）
-      if (state.host && state.host.projects && typeof state.host.projects.list === 'function') {
-        state.host.projects.list({}).then(list => {
-          const hit = (Array.isArray(list) ? list : ((list && list.items) || [])).find(item => item.teamId === route.teamId);
-          const target = hit && hit.projectKey ? '#/projects/' + hit.projectKey + '/runs' : '#/projects';
-          try { history.replaceState(null, '', target); } catch (err) { location.hash = target; }
-          render(true);
-        }).catch(() => {
-          try { history.replaceState(null, '', '#/projects'); } catch (err) { location.hash = '#/projects'; }
-          render(true);
-        });
-        return;
-      }
-      try { history.replaceState(null, '', '#/projects'); } catch (err) { location.hash = '#/projects'; }
-      return render(false);
-    }
-    state.route = route;
-    main.setAttribute('aria-busy', 'false');
-    main.classList.remove('boot-skeleton');
-    updateNav(route);
-    document.title = titleFor(route) + ' · 团队控制台';
-    let view;
-    const safeView = fn => { try { return fn(); } catch (err) { console.error('[team-console] view failed', err); return errorView(err); } };
-    try {
-      if (state.host.bootError) view = bootErrorView();
-      else if (route.name === 'team') view = safeView(() => TC.views.team.render(app, route.teamId, route.tab, route.sub));
-      else if (route.name === 'chat') view = safeView(() => TC.views.chat.render(app, route.teamId, route.memberId, route.projectKey));
-      else if (route.name === 'activity') view = safeView(() => TC.views.activity.render(app));
-      else if (route.name === 'usage') view = safeView(() => TC.views.usage.render(app));
-      else if (route.name === 'demand') view = safeView(() => TC.views.demand.render(app));
-      else if (route.name === 'projects') view = safeView(() => projectsPage(app, route.query || {}));
-      else if (route.name === 'project-new') view = safeView(() => newProjectPage(app));
-      else if (route.name === 'project') view = safeView(() => projectWorkspace(app, route.projectKey, route.tab));
-      else if (route.name === 'sessions') view = safeView(() => sessionsPage(app));
-      else if (route.name === 'roles') view = safeView(() => TC.views.roles.render(app, route.roleId));
-      else if (route.name === 'data') view = safeView(() => TC.views.data.render(app));
-      else if (route.name === 'architecture') view = safeView(() => architecturePage(app));
-      else view = safeView(() => TC.views.teams.render(app));
-    } catch (err) {
-      console.error('[team-console] render failed', err);
-      view = errorView(err);
-    }
-    main.textContent = '';
-    // 视图可能是 async（项目页/会话页）：先占位，resolve 后替换；否则 appendChild(Promise) 直接崩
-    if (view && typeof view.then === 'function') {
-      const placeholder = document.createElement('div');
-      placeholder.className = 'small faint';
-      placeholder.textContent = '加载中…';
-      main.appendChild(placeholder);
-      view
-        .then(node => {
-          if (!main.contains(placeholder)) return;
-          placeholder.replaceWith(node);
-          scrubRemoteSimulation(main);
-          renderStatusStrip();
-          renderRightRail(route);
-          applyLanguage();
-        })
-        .catch(err => {
-          console.error('[team-console] async view failed', err);
-          if (main.contains(placeholder)) placeholder.replaceWith(errorView(err));
-        });
-    } else {
-      main.appendChild(view);
-    }
-    scrubRemoteSimulation(main);
-    renderStatusStrip();
-    renderRightRail(route);
-    renderStatusBar();
-    renderStaleBanner();
-    applyLanguage();
-    saveUI();
-    renderNotices();
-    // 只在「页面」变化时回到顶部；同一页面内切换页签（概览/看板/成员…）不应跳动
-    const pageKey = route.name + ':' + (route.teamId || '') + ':' + (route.projectKey || '');
-    if (pageKey !== state.lastPageKey) {
-      state.lastPageKey = pageKey;
-      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-      const heading = main.querySelector('h1');
-      if (heading) {
-        if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
-        heading.focus({ preventScroll: true });
-      }
-    }
-  }
+
 
   function scrubRemoteSimulation(root) {
     if (!window.__TC_REMOTE__) return;
@@ -611,6 +476,146 @@
   }
 
   // -------------------------------------------------------------- notices
+  function render(force) {
+
+    if (!state.host || !state.host.booted) return;
+    if (TC.views && TC.views.board && TC.views.board.stopAuto) TC.views.board.stopAuto();
+    if (TC.views && TC.views.collab && TC.views.collab.closeDrawer) TC.views.collab.closeDrawer();
+    const main = document.getElementById('main');
+    if (!main) return;
+    const route = parseHash();
+    // 项目内对话：路由只带 projectKey + memberId，团队从项目解析
+    if (route.name === 'chat' && route.projectKey && !route.teamId) {
+      const cache = app.ui.chatTeamCache || (app.ui.chatTeamCache = {});
+      if (cache[route.projectKey]) {
+        route.teamId = cache[route.projectKey];
+      } else {
+        state.host.projects.get({ projectKey: route.projectKey }).then(res => {
+          const teamId = (res && res.team && res.team.id) || (res && res.project && res.project.teamId) || null;
+          if (teamId) { cache[route.projectKey] = teamId; render(true); }
+        }).catch(() => { /* 保持当前页 */ });
+        return;
+      }
+    }
+    if (route.name === 'teams' && route.selectTeamId) {
+      // /teams/:id 在左树里选中该团队
+      app.ui.treeTeamId = route.selectTeamId;
+      app.ui.treeMemberId = null;
+    }
+    if (route.name === 'roles') {
+      try { history.replaceState(null, '', '#/teams'); } catch (err) { location.hash = '#/teams'; }
+      return render(false);
+    }
+    if (route.name === 'team' && route.tab === 'projects') {
+      try { history.replaceState(null, '', '#/projects?team=' + route.teamId); } catch (err) { location.hash = '#/projects?team=' + route.teamId; }
+      return render(false);
+    }
+    // 旧会话路由（#/chat/:team/:member）不再作为一级入口：按团队接管项目解析到项目内会话
+    if (route.name === 'chat' && !route.projectKey && state.host && state.host.projects && typeof state.host.projects.list === 'function') {
+      state.host.projects.list({}).then(list => {
+        const mine = (Array.isArray(list) ? list : []).filter(item => item.teamId === route.teamId);
+        const target = mine.length === 1
+          ? '#/projects/' + mine[0].projectKey + '/sessions/' + route.memberId
+          : '#/projects' + (route.teamId ? '?team=' + route.teamId : '');
+        app.navigate(target);
+      }).catch(() => app.navigate('#/projects'));
+      return;
+    }
+    if (route.name === 'team' && ['runs', 'board', 'messages', 'chat', 'projects'].includes(route.tab)) {
+      const snapshot = state.host.snapshot();
+      const run = (snapshot.runs || []).filter(r => r.teamId === route.teamId).sort((a, b) => M.timeValue(b.startedAt) - M.timeValue(a.startedAt))[0];
+      if (run && run.projectKey) {
+        const next = '#/projects/' + run.projectKey + (route.tab === 'board' ? '/runs?tab=board' : route.tab === 'messages' || route.tab === 'chat' ? '/sessions' : '/runs');
+        try { history.replaceState(null, '', next); } catch (err) { location.hash = next; }
+        return render(false);
+      }
+      // 没有关联运行：用 projects.list 反查该团队接管的项目（异步，不阻塞渲染）
+      if (state.host && state.host.projects && typeof state.host.projects.list === 'function') {
+        state.host.projects.list({}).then(list => {
+          const hit = (Array.isArray(list) ? list : ((list && list.items) || [])).find(item => item.teamId === route.teamId);
+          const target = hit && hit.projectKey ? '#/projects/' + hit.projectKey + '/runs' : '#/projects';
+          try { history.replaceState(null, '', target); } catch (err) { location.hash = target; }
+          render(true);
+        }).catch(() => {
+          try { history.replaceState(null, '', '#/projects'); } catch (err) { location.hash = '#/projects'; }
+          render(true);
+        });
+        return;
+      }
+      try { history.replaceState(null, '', '#/projects'); } catch (err) { location.hash = '#/projects'; }
+      return render(false);
+    }
+    state.route = route;
+    main.setAttribute('aria-busy', 'false');
+    main.classList.remove('boot-skeleton');
+    updateNav(route);
+    document.title = titleFor(route) + ' · 团队控制台';
+    let view;
+    const safeView = fn => { try { return fn(); } catch (err) { console.error('[team-console] view failed', err); return errorView(err); } };
+    try {
+      if (state.host.bootError) view = bootErrorView();
+      else if (route.name === 'team') view = safeView(() => TC.views.team.render(app, route.teamId, route.tab, route.sub));
+      else if (route.name === 'chat') view = safeView(() => TC.views.chat.render(app, route.teamId, route.memberId, route.projectKey));
+      else if (route.name === 'activity') view = safeView(() => TC.views.activity.render(app));
+      else if (route.name === 'usage') view = safeView(() => TC.views.usage.render(app));
+      else if (route.name === 'demand') view = safeView(() => TC.views.demand.render(app));
+      else if (route.name === 'projects') view = safeView(() => projectsPage(app, route.query || {}));
+      else if (route.name === 'project-new') view = safeView(() => newProjectPage(app));
+      else if (route.name === 'project') view = safeView(() => projectWorkspace(app, route.projectKey, route.tab));
+      else if (route.name === 'sessions') view = safeView(() => sessionsPage(app));
+      else if (route.name === 'roles') view = safeView(() => TC.views.roles.render(app, route.roleId));
+      else if (route.name === 'data') view = safeView(() => TC.views.data.render(app));
+      else if (route.name === 'architecture') view = safeView(() => architecturePage(app));
+      else view = safeView(() => TC.views.teams.render(app));
+    } catch (err) {
+      console.error('[team-console] render failed', err);
+      view = errorView(err);
+    }
+    main.textContent = '';
+    // 视图可能是 async（项目页/会话页）：先占位，resolve 后替换；否则 appendChild(Promise) 直接崩
+    if (view && typeof view.then === 'function') {
+      const placeholder = document.createElement('div');
+      placeholder.className = 'small faint';
+      placeholder.textContent = '加载中…';
+      main.appendChild(placeholder);
+      view
+        .then(node => {
+          if (!main.contains(placeholder)) return;
+          placeholder.replaceWith(node);
+          scrubRemoteSimulation(main);
+          renderStatusStrip();
+          renderRightRail(route);
+          applyLanguage();
+        })
+        .catch(err => {
+          console.error('[team-console] async view failed', err);
+          if (main.contains(placeholder)) placeholder.replaceWith(errorView(err));
+        });
+    } else {
+      main.appendChild(view);
+    }
+    scrubRemoteSimulation(main);
+    renderStatusStrip();
+    renderRightRail(route);
+    renderStatusBar();
+    renderStaleBanner();
+    applyLanguage();
+    saveUI();
+    renderNotices();
+    // 只在「页面」变化时回到顶部；同一页面内切换页签（概览/看板/成员…）不应跳动
+    const pageKey = route.name + ':' + (route.teamId || '') + ':' + (route.projectKey || '');
+    if (pageKey !== state.lastPageKey) {
+      state.lastPageKey = pageKey;
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      const heading = main.querySelector('h1');
+      if (heading) {
+        if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+        heading.focus({ preventScroll: true });
+      }
+    }
+  
+      }
+
   function renderNotices() {
     const host = state.host;
     const region = document.getElementById('notices');

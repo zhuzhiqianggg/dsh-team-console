@@ -1,6 +1,5 @@
 /* TC.core.router — hash parsing + titles; render/navigate delegated to composition root. */
 (function () {
-  'use strict';
   const TC = (window.TC = window.TC || {});
   TC.core = TC.core || {};
   TC.core.router = { create(ctx) {
@@ -55,6 +54,7 @@
   }
 
     function routeKey(route) { return route.name + ':' + (route.teamId || '') + ':' + (route.tab || '') + ':' + (route.roleId || ''); }
-    return { parseHash, titleFor, routeKey, render: (...args) => ctx.render(...args), navigate: (...args) => ctx.navigate(...args) };
+
+    return { parseHash, titleFor, routeKey, navigate: (...args) => ctx.navigate(...args) };
   } };
 })();
