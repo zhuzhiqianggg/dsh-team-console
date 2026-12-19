@@ -27,8 +27,9 @@ const ALLOW_LOCAL = new Set([
   'persistence.available',
 ])
 
-const indexSource = readFileSync(join(pluginRoot, 'index.js'), 'utf8')
-const registered = new Set([...indexSource.matchAll(/case '([a-z]+\.[a-zA-Z]+)'/g)].map((m) => m[1]))
+  // t216：桥方法已抽到 lib/dispatch.js 的 METHODS 表
+  const dispatchSource = readFileSync(join(pluginRoot, 'lib', 'dispatch.js'), 'utf8')
+  const registered = new Set([...dispatchSource.matchAll(/^  '([a-z]+\.[a-zA-Z0-9]+)':/gm)].map((m) => m[1]))
 
 const used = new Map()
 for (const file of readdirSync(assetsDir).filter((name) => name.endsWith('.js'))) {

@@ -836,10 +836,9 @@
       } catch (err) { box.textContent = ''; box.appendChild(h('p', { class: 'small muted' }, '活动不可用 · ' + (err.message || err.code))); }
     };
     load(false);
-    // 3 秒刷新：页面级定时器（qa 复测发现只有一次性 load）；离开页面时自动清理
-    if (app.ui.activityTimer) { clearInterval(app.ui.activityTimer); app.ui.activityTimer = null; }
-    app.ui.activityTimer = setInterval(() => {
-      if (!document.body.contains(box)) { clearInterval(app.ui.activityTimer); app.ui.activityTimer = null; return; }
+    // 3 秒刷新：统一 TC.poll；离开页面时自动清理
+    TC.poll.set('activity:page', () => {
+      if (!document.body.contains(box)) { TC.poll.clear('activity:page'); return; }
       load(true);
     }, 3000);
     return page;

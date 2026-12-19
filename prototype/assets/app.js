@@ -947,11 +947,10 @@
 
   function openActivityPanel() {
     const body = U.h('div', { class: 'stack' }, U.h('p', { class: 'small faint' }, '读取 agents.live…'));
-    let timer = null;
     let query = '';
     let filter = 'all';
     let attentionOnly = false;
-    const dlg = U.dialog({ title: 'Agent 活动', subtitle: '3 秒刷新；页面隐藏暂停', size: 'wide', content: body, actions: [{ label: '关闭', kind: 'ghost', onClick: () => { if (timer) clearInterval(timer); dlg.close(); } }] });
+    const dlg = U.dialog({ title: 'Agent 活动', subtitle: '3 秒刷新；页面隐藏暂停', size: 'wide', content: body, actions: [{ label: '关闭', kind: 'ghost', onClick: () => { TC.poll.clear('activity:panel'); dlg.close(); } }] });
     const load = async () => {
       if (document.hidden) return;
       try {
@@ -987,7 +986,7 @@
       } catch (err) { body.textContent = ''; body.appendChild(U.h('p', { class: 'small muted' }, '活动不可用 · ' + (err.message || err.code))); }
     };
     load();
-    timer = setInterval(load, 3000);
+    TC.poll.set('activity:panel', load, 3000);
   }
 
   async function refreshHealthLights(container) {
@@ -1690,7 +1689,7 @@
     });
   bindTopbar();
   document.addEventListener('tc:content', () => { try { applyLanguage(); } catch { /* ignore */ } });
-    setInterval(() => { if (!document.hidden) refreshAttention(); }, 30000);
+    TC.poll.set('attention', refreshAttention, 30000);
     bindKeyboard();
     window.addEventListener('hashchange', () => render());
     TC.storage.onExternalChange(() => {

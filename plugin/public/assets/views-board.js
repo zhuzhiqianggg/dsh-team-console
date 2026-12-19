@@ -47,7 +47,8 @@
   let narrowHandler = null;
 
   function stopAuto() {
-    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    if (TC.poll) TC.poll.clear('board:auto');
+    autoTimer = null;
     if (escHandler) {
       document.removeEventListener('keydown', escHandler);
       escHandler = null;
@@ -81,7 +82,7 @@
 
   function startAuto(app, runId) {
     stopAuto();
-    autoTimer = setInterval(async () => {
+    TC.poll.set('board:auto', async () => {
       if (ticking) return;
       if (document.visibilityState === 'hidden') return;
       ticking = true;

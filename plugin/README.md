@@ -1,6 +1,6 @@
 # @local/dsh-team-console
 
-「团队控制台」DSH 插件（当前版本 **0.10.41**）。
+「团队控制台」DSH 插件（当前版本 **0.10.42**）。
 
 - **Host 半** `index.js`：注册 `teamConsole` 服务 ——
   `console.snapshot / rebuildIndex / teamCounts / crossProject`、

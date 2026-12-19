@@ -131,3 +131,5 @@ TC.poll.stopAll()           // 页面卸载/测试
 - 数据：改前 `data.export`，改后导入对比 sha256/counts；`runs/<key>` 字节 diff。
 - **不改**：Host 桥 106 方法及错误码、所有 hash 路由、`team.json/run.json/project.json/WORKFLOW.md` 格式、`team_task_*` 语义、文案/视觉；不引入框架/打包器；prototype 仍是唯一前端源。
 - 回滚：每步单独 commit；失败 revert 该步（新文件 + `<script>` 引用），不跨步混合；Batch2 全部完成前不删除旧 app.js。*本文档只读，未改代码。*
+
+> **t216 进展（0.10.42）**：H1 已完成——lib/dispatch.js 查表 113 个方法（由原 switch 机械抽取，行为/参数/400 形状不变），index 桥改为 dispatch(service, method, args)；新增 scripts/build-public.mjs（--check 只比对，实测 STALE→exit 1、重建后 VERIFIED→exit 0）；udit-bridge 改为读 dispatch 表；	est/t216.test.mjs 2 例；verify 5/5、npm test 255/255。

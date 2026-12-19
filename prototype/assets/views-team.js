@@ -827,13 +827,14 @@
     const timeline = h('div', { class: 'stack', style: { maxHeight: '320px', overflow: 'auto', minWidth: '220px' } });
     const detail = h('pre', { class: 'small', style: { whiteSpace: 'pre-wrap', minHeight: '120px', flex: '1' } });
     let index = 0;
-    let timer = null;
+    let playing = false;
     let speed = 1;
     const progress = h('input', { type: 'range', min: '0', max: String(Math.max(0, events.length - 1)), value: '0', style: { flex: '1' } });
     const playBtn = U.btn('播放', { size: 'sm', kind: 'primary', disabled: !events.length, onClick: () => {
-      if (timer) { clearInterval(timer); timer = null; playBtn.textContent = '播放'; return; }
+      if (playing) { TC.poll.clear('team:replay'); playing = false; playBtn.textContent = '播放'; return; }
       playBtn.textContent = '暂停';
-      timer = setInterval(() => { if (index >= events.length - 1) { clearInterval(timer); timer = null; playBtn.textContent = '播放'; return; } index += 1; show(index); }, 900 / speed);
+      playing = true;
+      TC.poll.set('team:replay', () => { if (index >= events.length - 1) { TC.poll.clear('team:replay'); playing = false; playBtn.textContent = '播放'; return; } index += 1; show(index); }, 900 / speed);
     } });
     function show(i) {
       index = Math.max(0, Math.min(events.length - 1, i));
@@ -864,13 +865,13 @@
         U.btn(label + ' ' + events.filter(ev => matchEv(ev, value)).length, { size: 'sm', onClick: () => { filter = value; applyFilter(); } }))));
       body.appendChild(h('div', { class: 'row', style: { alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' } }, timeline, detail));
     }
-    const speedSelect = U.select({ value: '1', onChange: e => { speed = Number(e.target.value); } }, [{ value: '1', label: '1x' }, { value: '2', label: '2x' }, { value: '4', label: '4x' }]);
+    const speedSelect = U.select({ value: '1', onChange: e => { speed = Number(e.target.value); if (playing) { TC.poll.clear('team:replay'); TC.poll.set('team:replay', () => { if (index >= events.length - 1) { TC.poll.clear('team:replay'); playing = false; playBtn.textContent = '播放'; return; } index += 1; show(index); }, 900 / speed); } } }, [{ value: '1', label: '1x' }, { value: '2', label: '2x' }, { value: '4', label: '4x' }]);
     body.appendChild(h('div', { class: 'row', style: { alignItems: 'center', gap: '8px' } },
       U.btn('跳到首', { size: 'sm', onClick: () => show(0) }), U.btn('跳到末', { size: 'sm', onClick: () => show(events.length - 1) }),
       playBtn, speedSelect, progress));
     progress.addEventListener('input', () => show(Number(progress.value)));
     const dlg = U.dialog({ title: '运行回放 · ' + (runId || '—'), subtitle: '只读；不触发任何写操作', size: 'wide', content: body,
-      actions: [{ label: '关闭', kind: 'ghost', onClick: () => { if (timer) clearInterval(timer); dlg.close(); } }] });
+      actions: [{ label: '关闭', kind: 'ghost', onClick: () => { TC.poll.clear('team:replay'); playing = false; dlg.close(); } }] });
     show(0);
     applyFilter();
   }
