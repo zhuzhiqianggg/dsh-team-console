@@ -91,7 +91,7 @@ test('G5 换角色：更新 roleId/roleName + 重解析 tools/skills；不触碰
 test('G8 模板库：save→list→apply→delete；apply 走 store.create 并带 templateId', async (t) => {
   const env = await makeEnv()
   t.after(() => env.cleanup())
-  const created = await env.store.create({ displayName: '源团队', members: [{ displayName: '甲', roleId: 'architect', ext: { writeScopes: ['_planning/**'] } }] })
+  const created = await env.store.create({ displayName: '源团队', members: [{ displayName: '甲', roleId: 'architect', ext: { writeScopes: ['dsh-team-console/**'] } }] })
 
   const saved = await env.service.templates.save({ name: '标准三件套', teamId: created.team.id, description: '演示' })
   assert.match(saved.id, /^tpl_[0-9a-f]{8}$/)
@@ -104,7 +104,7 @@ test('G8 模板库：save→list→apply→delete；apply 走 store.create 并�
   assert.equal(applied.templateId, saved.id)
   const newTeam = (await env.store.get(applied.teamId)).team
   assert.equal(newTeam.ext.templateId, saved.id)
-  assert.deepEqual(newTeam.members[0].ext.writeScopes, ['_planning/**'])
+  assert.deepEqual(newTeam.members[0].ext.writeScopes, ['dsh-team-console/**'])
   assert.equal(newTeam.members[0].displayName, '甲')
 
   await assert.rejects(() => env.service.templates.apply({ templateId: 'tpl_ffffffff', teamName: 'x' }), (e) => e.code === 'tc/not-found')

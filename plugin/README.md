@@ -16,7 +16,7 @@
   `roles.json` 仍是唯一真源，`@delthin/dsh-agent-roles` 不要停用。
 - **测试**：`npm test` 走 41 个测试文件、共 **227 例**（`node --test test/*.test.mjs` 等价）；
   离线自检 `node scripts/check.mjs`（**15 项**）。
-- **安装**：`plugin_manager` `install_bundle`，target = `link:D:\Projects\_planning\team-console\plugin`。
+- **安装**：`plugin_manager` `install_bundle`，target = `link:D:\Project\dsh-team-console\plugin`。
 - **卸载**：`remove_bundle` target `@local/dsh-team-console`（数据目录不自动删）。
 
 目录布局、服务签名、错误码、并发协议、真拉起链路（含官方任务板的两处行为差异）与限制见

@@ -178,7 +178,7 @@ $TC/
 ## 测试
 
 ```powershell
-cd D:\Projects\_planning\team-console\plugin
+cd D:\Project\dsh-team-console\plugin
 npm test                       # 等价于 node --test <10 个测试文件>：57/57
 node scripts/check.mjs         # 15 项静态自检（清单/槽位/版本/locale/图标/持久化不变量）
 ```
@@ -200,7 +200,7 @@ runs.sendMessage（队长/成员/@all、失败落盘） · builder.apply（原�
 `mirror.readOnly = true`，任何写路径都不会回写源文件。
 
 ```powershell
-cd D:\Projects\_planning\team-console\plugin
+cd D:\Project\dsh-team-console\plugin
 node scripts/mirror-roles.mjs                 # ① dry-run：清单 + sha256 对比，不写盘
 node scripts/mirror-roles.mjs --apply         # ② 人工确认后落盘
 node scripts/mirror-roles.mjs --json          # 机器可读（测试/CI 用）
@@ -420,7 +420,7 @@ initiator，避开「回合外插件调用被宿主 block」）：
 
 ```powershell
 # 安装（本地 link）
-#   plugin_manager action=install_bundle target=link:D:\Projects\_planning\team-console\plugin
+#   plugin_manager action=install_bundle target=link:D:\Project\dsh-team-console\plugin
 # 卸载插件（数据目录保留）
 #   plugin_manager action=remove_bundle target=@local/dsh-team-console
 #   [System.IO.Directory]::Delete("$env:DSH_PROFILE_DIR\node_modules\@local\dsh-team-console", $false)

@@ -60,7 +60,7 @@ verify：test 228/228 · check 15/15 · audit-bridge PASS · client 同步
 ## 6. 常用验证命令
 
 ```powershell
-cd D:\Projects\_planning\team-console\plugin
+cd D:\Project\dsh-team-console\plugin
 node scripts/verify.mjs
 node scripts/make-symphony-sample.mjs --data-dir "C:\Users\Administrator\.dsh\data\team-console" --project-root D:\Projects\_team-test --team-id t_62bf8107
 ```

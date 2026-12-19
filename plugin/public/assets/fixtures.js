@@ -203,7 +203,7 @@
       members: [
         member('m_1a2b3c4d', 'arch', 'architect', 0),
         member('m_2b3c4d5e', 'reviewer', 'code-reviewer', 1, {
-          overrides: { promptAppend: '本团队只审 _planning/team-console 下的文档与原型。', model: null, tools: { allow: null, deny: [] }, skills: [], writeScopes: ['_planning/team-console/**'] }
+          overrides: { promptAppend: '本团队只审 dsh-team-console 下的文档与原型。', model: null, tools: { allow: null, deny: [] }, skills: [], writeScopes: ['dsh-team-console/**'] }
         }),
         member('m_3c4d5e6f', 'qa', 'qa-engineer', 2, {
           overrides: { promptAppend: '', model: null, tools: { allow: null, deny: ['write', 'edit'] }, skills: [], writeScopes: [] }
@@ -220,12 +220,12 @@
       schemaVersion: 1,
       id: 't_7b2d4e10',
       displayName: '示例 · 前端原型评审',
-      description: '团队控制台 phase-1 原型的评审团队；在 D:\\Projects\\_planning\\team-console 有一条待审批（staged）运行。',
+      description: '团队控制台 phase-1 原型的评审团队；在 D:\\Project\\dsh-team-console 有一条待审批（staged）运行。',
       goal: '让用户能点、能改、能存，评审通过后再并入 DSH 插件。',
       tags: ['prototype', 'review'],
       defaults: {
         model: Object.assign({}, M.ROUTE_DEFAULT),
-        projectHint: 'D:\\Projects\\_planning\\team-console',
+        projectHint: 'D:\\Project\\dsh-team-console',
         maxMembers: 6,
         requireApproval: true,
         reviewPolicy: { requirementsMinRounds: 1, requirementsMaxRounds: 3, codeMaxRounds: 2, maxRepairAttempts: 2, requiredReviewers: ['code-reviewer'] }
@@ -544,7 +544,7 @@
       },
       ext: { demo: true, simulated: true, note: '示例 DAG / 指标由原型生成，不代表真实运行' }
     }),
-    run(TEAMS[1], 'D:\\Projects\\_planning\\team-console', 'staged', NOW - 3 * HOUR, {}, 'r_01JQ8Z3K9V2'),
+    run(TEAMS[1], 'D:\\Project\\dsh-team-console', 'staged', NOW - 3 * HOUR, {}, 'r_01JQ8Z3K9V2'),
     run(TEAMS[2], 'D:\\Projects\\quant', 'completed', NOW - 9 * DAY, {
       m_708192a3: 'done', m_8192a3b4: 'done'
     }, 'r_01JQ8Z3K9V3', { endedAt: iso(NOW - 9 * DAY + 2 * HOUR), messages: historicalMessages() })

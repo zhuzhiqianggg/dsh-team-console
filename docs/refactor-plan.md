@@ -1,6 +1,6 @@
 # 重构方案（只读评估 → 分批执行）
 
-> 任务 `t210` · 对象：`D:\Projects\_planning\team-console`（插件 `@local/dsh-team-console@0.10.41` + `prototype/` UI）
+> 任务 `t210` · 对象：`D:\Project\dsh-team-console`（插件 `@local/dsh-team-console@0.10.41` + `prototype/` UI）
 > 基线：`docs/refactor-baseline.md`（249 pass、verify 全绿、client up to date、layoutVersion 2）。本轮**不改代码**。
 > 复核（2026-12-19）：`node scripts/verify.mjs` → 4/4 PASS（test 34.7s + check + audit-bridge + build-client check）。
 

@@ -186,7 +186,7 @@ test('builder.apply：原子创建团队 + 成员，返回 teamId/members/revisi
     description: '来自 builder',
     projectHint: '本项目',
     members: [
-      { name: '架构', roleId: 'architect', tools: ['read', 'grep'], writeScopes: ['_planning/**'] },
+      { name: '架构', roleId: 'architect', tools: ['read', 'grep'], writeScopes: ['dsh-team-console/**'] },
       { name: '测试', roleId: 'qa-engineer', tools: ['read'], model: { provider: 'skyze', model: 'glm-5.3' } },
     ],
   })
@@ -199,7 +199,7 @@ test('builder.apply：原子创建团队 + 成员，返回 teamId/members/revisi
   assert.equal(stored.displayName, '对话建团队')
   assert.equal(stored.members.length, 2)
   const first = stored.members.find((member) => member.displayName === '架构')
-  assert.deepEqual(first.ext.writeScopes, ['_planning/**'])
+  assert.deepEqual(first.ext.writeScopes, ['dsh-team-console/**'])
   const second = stored.members.find((member) => member.displayName === '测试')
   assert.equal(second.overrides.model.model, 'glm-5.3')
   assert.equal(stored.ext.builder.source, 'builder.apply')

@@ -10,7 +10,7 @@
  * （`queuedAt`/`startedAt`），因此进程重启后历史仍可读，但内存队列不恢复（重启即空，文档已写明）。
  */
 
-/** 把 writeScope 归一成前缀（`_planning/**` → `_planning`；`docs/x.md` → `docs/x.md`）。 */
+/** 把 writeScope 归一成前缀（`dsh-team-console/**` → `dsh-team-console`；`docs/x.md` → `docs/x.md`）。 */
 export function scopePrefix(scope) {
   const text = String(scope ?? '').replace(/\\/g, '/').trim()
   if (text === '') return ''
