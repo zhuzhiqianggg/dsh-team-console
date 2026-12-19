@@ -82,6 +82,15 @@
   };
   // 注意：liveAgents 内部会整体替换 liveCache（不是只改字段），所以必须是 let
   let liveCache = { at: 0, data: null, promise: null };
+  const statusCore = TC.core.status.create({ state, U, render, titleFor, refreshPendingApprovals, refreshStatusExtras, openActivityPanel, refreshAgentSummary, refreshHealthLights });
+  // 状态栏文案仍由 core/status.js 渲染：Host teamConsole · <resource version>
+  const dialogsCore = TC.core.dialogs.create({ app, state, U, openCreateTeam });
+  const renderStaleBanner = () => statusCore.renderStaleBanner();
+  const renderStatusBar = () => statusCore.renderStatusBar();
+  const renderRightRail = route => statusCore.renderRightRail(route);
+  const renderStatusStrip = () => statusCore.renderStatusStrip();
+  const focusCommand = () => dialogsCore.focusCommand();
+  const showHelp = () => dialogsCore.showHelp();
 
   // -------------------------------------------------------------- theme
   function currentTheme() {
@@ -847,34 +856,7 @@
     });
   }
 
-  function renderStaleBanner() {
-    const banner = document.getElementById('stale-banner');
-    if (!banner) return;
-    if (!state.externalChange) { banner.hidden = true; banner.textContent = ''; return; }
-    banner.hidden = false;
-    banner.textContent = '数据已变化，当前屏为上一版；请重试刷新。';
-    const retry = U.btn('重试', { size: 'sm', onClick: () => { state.externalChange = false; render(true); } });
-    banner.appendChild(retry);
-  }
-
-  function renderStatusBar() {
-    const bar = document.getElementById('status-bar');
-    if (!bar) return;
-    const snapshot = state.host && state.host.booted ? state.host.snapshot() : null;
-    const health = state.host && state.host.persistence && state.host.persistence.available !== false ? '健康' : '降级';
-    bar.textContent = '';
-    bar.appendChild(U.h('span', null, U.h('i', { class: 'status-dot ' + (health === '健康' ? 'ok' : 'warn') }), ' ' + health));
-    bar.appendChild(U.h('span', null, 'as-of ', U.h('span', { class: 'mono' }, snapshot && snapshot.updatedAt ? U.fmtTime(snapshot.updatedAt) : '—')));
-    bar.appendChild(U.h('span', null, window.__TC_REMOTE__ ? 'Host · live' : 'phase-1 · DEMO'));
-    const resourceV = new URLSearchParams(location.search).get('v') || (typeof VERSION !== 'undefined' ? VERSION : '0.9.1');
-    const hostSlot = U.h('span', { title: 'Host health.version' }, '—');
-    const footerPill = document.querySelector('.footer .pill-phase');
-    if (footerPill) footerPill.textContent = 'Host teamConsole · ' + resourceV;
-    bar.appendChild(U.h('span', { class: 'status-spacer' }, 'UI v' + resourceV + ' · Host ', hostSlot));
-    refreshHostVersion(hostSlot);
-  }
-
-  async function refreshHostVersion(slot) {
+      async function refreshHostVersion(slot) {
     try {
       if (!state.host.health) throw new Error('health 未接通');
       const health = await state.host.health({});
@@ -883,59 +865,7 @@
     } catch (err) { slot.textContent = '—'; slot.title = err.message || err.code || 'health 不可用'; }
   }
 
-  function renderRightRail(route) {
-    const rail = document.getElementById('right-rail');
-    if (!rail) return;
-    const snapshot = state.host && state.host.booted ? state.host.snapshot() : null;
-    const counts = state.host && state.host.counts ? state.host.counts() : {};
-    rail.textContent = '';
-    rail.appendChild(U.h('h3', null, '结论 / 证据'));
-    rail.appendChild(U.h('p', { class: 'small muted' }, '当前页：' + (route ? titleFor(route) : '团队')));
-    rail.appendChild(U.h('dl', { class: 'rail-kv' },
-      U.h('dt', null, '团队'), U.h('dd', null, String(counts.teams || 0)),
-      U.h('dt', null, '成员'), U.h('dd', null, String(counts.members || 0)),
-      U.h('dt', null, '运行'), U.h('dd', null, String(counts.runs || 0)),
-      U.h('dt', null, 'as-of'), U.h('dd', { class: 'mono' }, snapshot && snapshot.updatedAt ? U.fmtTime(snapshot.updatedAt) : '—'),
-      U.h('dt', null, '收件箱'), U.h('dd', null, '—'),
-      U.h('dt', null, '预算'), U.h('dd', null, '—')));
-    rail.appendChild(U.h('div', { class: 'status-legend small faint', title: 'fresh / stale / unavailable / unknown / pending / running / paused / failed；颜色+词+时间，unknown 不显示为正常。' }, '状态词表 ⓘ'));
-    rail.appendChild(U.h('p', { class: 'small faint' }, '证据来源：Host snapshot / run.events；未接通字段显示 —，不补 0。'));
-  }
-
-  function renderStatusStrip() {
-    const strip = document.getElementById('status-strip');
-    if (!strip) return;
-    const snapshot = state.host && state.host.booted ? state.host.snapshot() : null;
-    const counts = state.host && state.host.counts ? state.host.counts() : {};
-    const health = state.host && state.host.persistence && state.host.persistence.available !== false ? '健康' : '降级';
-    strip.textContent = '';
-    strip.appendChild(U.h('span', { class: 'status-item' }, U.h('i', { class: 'status-dot ' + (health === '健康' ? 'ok' : 'warn') }), '系统 ' + health));
-    strip.appendChild(U.h('span', { class: 'status-item' }, '阶段 ', U.h('b', null, ({
-      teams: '团队', team: '团队', projects: '项目', project: '项目', 'project-new': '项目',
-      roles: '模板', data: '数据', activity: '活动', usage: '用量', demand: '需求', sessions: '会话',
-    })[state.route && state.route.name] || '团队')));
-    const asOf = (counts && counts.updatedAt) || (snapshot && snapshot.updatedAt);
-    const asOfSlot = U.h('span', { class: 'mono', title: asOf ? 'counts.updatedAt / snapshot.updatedAt' : 'counts.updatedAt 与 snapshot.updatedAt 均缺失' }, asOf ? U.fmtTime(asOf) : '—');
-    const inboxSlot = U.h('b', null, '—');
-    const budgetSlot = U.h('b', { title: '读取中' }, '—');
-    strip.appendChild(U.h('span', { class: 'status-item' }, 'as-of ', asOfSlot));
-    strip.appendChild(U.h('span', { class: 'status-item' }, '收件箱 ', inboxSlot));
-    strip.appendChild(U.h('span', { class: 'status-item' }, '预算余量 ', budgetSlot));
-    const pendingSlot = U.h('b', { id: 'pending-approval-count', title: '读取中' }, '…');
-    strip.appendChild(U.h('span', { class: 'status-item' }, '待审批 ', pendingSlot));
-    refreshPendingApprovals(pendingSlot);
-    refreshStatusExtras(inboxSlot, budgetSlot);
-    strip.appendChild(U.h('span', { class: 'status-item status-spacer' }, counts.teams != null ? counts.teams + ' 团队 · ' + (counts.members || 0) + ' 成员' : '—'));
-    const agentsSlot = U.h('button', { type: 'button', class: 'status-item btn btn-ghost', style: { minHeight: '20px', padding: '0 4px' }, title: '打开活动面板', onClick: () => openActivityPanel() }, '运行中 — · 待处理 —');
-    strip.appendChild(agentsSlot);
-    refreshAgentSummary(agentsSlot);
-    strip.appendChild(U.h('span', { class: 'status-item' }, U.badge('LOCAL/REMOTE', 'info', { title: window.__TC_REMOTE__ ? 'Host 数据源' : 'localStorage' })));
-    const lights = U.h('span', { class: 'status-lights', title: '健康灯' });
-    strip.appendChild(lights);
-    refreshHealthLights(lights);
-  }
-
-  async function refreshAgentSummary(slot) {
+      async function refreshAgentSummary(slot) {
     try {
       if (!state.host.agents || typeof state.host.agents.summary !== 'function') throw new Error('agents.summary 未接通');
       const res = await state.host.agents.summary({});
@@ -1196,114 +1126,12 @@
   }
 
   // -------------------------------------------------------------- dialogs / shortcuts
-  function focusCommand() {
-    if (!state.host || !state.host.booted) return;
-    const snapshot = state.host.snapshot();
-    const pages = [
-      ['项目', '#/projects'], ['团队', '#/teams'], ['数据', '#/data'],
-      ['活动', '#/activity'], ['用量', '#/usage'], ['需求', '#/demand']
-    ];
-    const body = U.h('div', { class: 'stack command-palette' },
-      U.h('p', { class: 'small faint' }, '↑↓ 选择（浏览器原生焦点），Enter 执行，Esc 关闭；/ 搜索团队。'),
-      U.h('div', { class: 'stack' }, pages.map(([label, hash]) => U.btn(label, {
-        className: 'command-item', onClick: () => { close(); app.navigate(hash); }
-      }))),
-      U.h('div', { class: 'section-head', style: { marginTop: '8px' } }, U.h('h3', null, '团队搜索')),
-      U.h('div', { class: 'stack' }, (snapshot.teams || []).slice(0, 8).map(team => U.btn(team.displayName + ' · ' + team.state, {
-        className: 'command-item', onClick: () => { close(); app.navigate(A.teamPath(team.id, 'overview')); }
-      }))),
-      U.h('div', { class: 'section-head', style: { marginTop: '8px' } }, U.h('h3', null, '动作')),
-      U.h('div', { class: 'row' },
-        U.btn('新建团队', { kind: 'primary', onClick: () => { close(); openCreateTeam(); } }),
-        U.btn('收件箱', { onClick: () => { close(); document.getElementById('inbox-btn')?.click(); } })));
-    let close = () => {};
-    const dlg = U.dialog({
-      title: '⌘K 命令',
-      subtitle: '页面跳转 / 团队搜索 / 动作',
-      content: body,
-      actions: [{ label: '关闭', kind: 'ghost', onClick: () => close() }]
-    });
-    close = dlg.close || (() => {});
-    setTimeout(() => {
-      const items = Array.from(document.querySelectorAll('.command-palette .command-item'));
-      if (!items.length) return;
-      let cursor = 0;
-      items[0].focus();
-      const onKey = event => {
-        if (!document.querySelector('.command-palette')) return;
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-          event.preventDefault();
-          cursor = (cursor + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-          items[cursor].focus();
-        } else if (event.key === 'Enter') {
-          const active = document.activeElement;
-          if (items.includes(active)) { event.preventDefault(); active.click(); }
-        }
-      };
-      document.addEventListener('keydown', onKey);
-      setTimeout(() => {
-        if (!document.querySelector('.command-palette')) document.removeEventListener('keydown', onKey);
-      }, 30000);
-    }, 0);
-  }
-
-  function openCreateTeam() {
+    function openCreateTeam() {
     if (!state.host || !state.host.booted || state.host.bootError) return;
     A.createTeamDialog(app);
   }
 
-  function showHelp() {
-    const flow = [
-      ['1 提需求', '用户只说目标和想法，不搭脚手架。'],
-      ['2 建项目', '项目总负责人创建项目（名称 + 目录），可先不选团队。'],
-      ['3 搭团队', '用现成团队 / 从 43 个模板建团队 / 自定义成员；项目绑定团队，团队绑定成员，成员来自角色模板。'],
-      ['4 写计划', '目标、范围（做/不做）、需求、设计、约束、验收。支持随时追加需求（版本 +1）。'],
-      ['5 批准运行', '队长拆任务为 DAG，成员带着计划摘要与各自角色开始执行。'],
-      ['6 执行取证', '每个任务产出命令、退出码、diff、测试等证据。'],
-      ['7 验收交付', '按验收标准核对；不通过回到计划或任务修复。'],
-      ['8 需求变更', '用户随时追加需求 → 写回计划 → 成员下一轮自动收到新版摘要。'],
-    ];
-    const rows = [
-      ['Ctrl / ⌘ + K', '跳到「一句话拉起」'],
-      ['/', '聚焦团队搜索'],
-      ['N', '新建团队'],
-      ['g t / g c / g d / g a / g u', '团队 / 会话 / 数据 / 活动 / 用量'],
-      ['?', '打开本说明'],
-      ['Alt + T', '浅色 / 深色切换'],
-      ['Esc', '关闭对话框 / 菜单'],
-      ['Tab / Shift+Tab', '在当前对话框内循环焦点'],
-       ['方向键 / Home / End', '在页签之间切换']
-    ];
-    U.dialog({
-      title: '帮助 · 系统流程与快捷键',
-      subtitle: '用户只提需求；项目总负责人（队长）负责把项目、团队、计划、任务全部搭起来。',
-      size: 'wide',
-      content: U.h('div', { class: 'stack' },
-        U.h('div', { class: 'section-head' }, U.h('h3', null, '职责')),
-        U.h('div', { class: 'table-wrap' }, U.h('table', { class: 'data' },
-          U.h('thead', null, U.h('tr', null, U.h('th', { scope: 'col' }, '角色'), U.h('th', { scope: 'col' }, '负责'))),
-          U.h('tbody', null,
-            U.h('tr', null, U.h('td', null, '用户'), U.h('td', null, '提需求、判断结果、追加/修改需求')),
-            U.h('tr', null, U.h('td', null, '项目总负责人（队长）'), U.h('td', null, '建项目、搭团队、招人、写计划、拆任务、推进与验收')),
-            U.h('tr', null, U.h('td', null, '成员'), U.h('td', null, '按角色模板执行分配的任务，产出证据')))
-        )),
-        U.h('div', { class: 'section-head' }, U.h('h3', null, '全流程')),
-        U.h('ol', { class: 'flow-list' }, flow.map(([title, desc]) => U.h('li', { class: 'flow-step' },
-          U.h('b', null, title), U.h('span', { class: 'small faint' }, desc)))),
-        U.h('div', { class: 'callout callout-accent small' },
-          '关系：', U.h('b', null, '项目 → 绑定团队 → 包含成员 → 成员来自模板（角色）'),
-          '。模板只是招聘模板；成员保存后 profile 固化，改模板不影响已有成员。'),
-        U.h('div', { class: 'section-head' }, U.h('h3', null, '快捷键')),
-        U.h('div', { class: 'table-wrap' }, U.h('table', { class: 'data' },
-          U.h('thead', null, U.h('tr', null, U.h('th', { scope: 'col' }, '按键'), U.h('th', { scope: 'col' }, '动作'))),
-          U.h('tbody', null, rows.map(([key, action]) => U.h('tr', null, U.h('td', null, U.h('kbd', null, key)), U.h('td', null, action))))
-        ))
-      ),
-      actions: [{ label: '关闭', kind: 'primary' }]
-    });
-  }
-
-  // -------------------------------------------------------------- topbar wiring
+    // -------------------------------------------------------------- topbar wiring
   function bindTopbar() {
     // 主导航：显式拦截点击并调用路由（不依赖 hashchange，避免 iframe 内点击偶发不生效）
     document.querySelectorAll('.main-nav a, .nav-more-link, .topbar-more-link').forEach(link => {

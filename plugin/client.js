@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
   id: '@local/dsh-team-console',
   factory(require) {
     const React = require('react')
-    const VERSION = '0.10.42'
+    const VERSION = '0.10.43'
     const __defs = new Map()
     const __define = (id, fn) => __defs.set(id, fn)
     const __normalize = (value) => {
@@ -2123,7 +2123,7 @@ function createPlugin(Panel) {
     }, [])
     // 语言：父页 ?lang=en 透传给 iframe（否则只有 after 点击「中 / EN」写 localStorage 才生效）
     const parentLang = (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('lang')) || ''
-    const src = '/api/team-console/ui/index.html?v=' + encodeURIComponent((typeof VERSION !== 'undefined' ? VERSION : '0.9.1') + '-t294')
+    const src = '/api/team-console/ui/index.html?v=' + encodeURIComponent((typeof VERSION !== 'undefined' ? VERSION : '0.9.1') + '-t296')
       + '&theme=' + theme + (parentLang === '' ? '' : '&lang=' + encodeURIComponent(parentLang))
     React.useEffect(() => {
       if (!frame || typeof window === 'undefined') return undefined

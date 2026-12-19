@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-team-console",
-  "version": "0.10.42",
+  "version": "0.10.43",
   "private": true,
   "type": "module",
   "description": "Team console for DSH: a sidebar panel plus the persistence layer (atomic writes, revision CAS, quarantine, layoutVersion, audit window) that the prototype UI will be wired to.",
@@ -31,7 +31,7 @@
     "build:client": "node scripts/build-client.mjs",
     "check:client": "node scripts/build-client.mjs --check",
     "mirror:roles": "node scripts/mirror-roles.mjs",
-    "test": "node --test test/audit.test.mjs test/launch.test.mjs test/project.test.mjs test/recovery.test.mjs test/roles.test.mjs test/store.test.mjs test/t104.test.mjs test/t115.test.mjs test/t120.test.mjs test/t124.test.mjs test/t130.test.mjs test/t133.test.mjs test/t134.test.mjs test/t139.test.mjs test/t142.test.mjs test/t145.test.mjs test/t147.test.mjs test/t150.test.mjs test/t154.test.mjs test/t156.test.mjs test/t159.test.mjs test/t161.test.mjs test/t162.test.mjs test/t163.test.mjs test/t169.test.mjs test/t171.test.mjs test/t172.test.mjs test/t176.test.mjs test/t178.test.mjs test/t179.test.mjs test/t182.test.mjs test/t185.test.mjs test/t187.test.mjs test/t190.test.mjs test/t195.test.mjs test/t198.test.mjs test/t200.test.mjs test/t202.test.mjs test/t204.test.mjs test/t210-helpers.test.mjs test/t211.test.mjs test/t216.test.mjs test/t274.test.mjs test/t51.test.mjs test/t53.test.mjs test/t55.test.mjs test/t61.test.mjs test/t65.test.mjs test/t67.test.mjs test/t70.test.mjs test/t71.test.mjs test/t78.test.mjs test/t88.test.mjs test/t96.test.mjs test/t99.test.mjs"
+    "test": "node --test test/audit.test.mjs test/launch.test.mjs test/project.test.mjs test/recovery.test.mjs test/roles.test.mjs test/store.test.mjs test/t104.test.mjs test/t115.test.mjs test/t120.test.mjs test/t124.test.mjs test/t130.test.mjs test/t133.test.mjs test/t134.test.mjs test/t139.test.mjs test/t142.test.mjs test/t145.test.mjs test/t147.test.mjs test/t150.test.mjs test/t154.test.mjs test/t156.test.mjs test/t159.test.mjs test/t161.test.mjs test/t162.test.mjs test/t163.test.mjs test/t169.test.mjs test/t171.test.mjs test/t172.test.mjs test/t176.test.mjs test/t178.test.mjs test/t179.test.mjs test/t182.test.mjs test/t185.test.mjs test/t187.test.mjs test/t190.test.mjs test/t195.test.mjs test/t198.test.mjs test/t200.test.mjs test/t202.test.mjs test/t204.test.mjs test/t210-helpers.test.mjs test/t211.test.mjs test/t216.test.mjs test/t220.test.mjs test/t274.test.mjs test/t51.test.mjs test/t53.test.mjs test/t55.test.mjs test/t61.test.mjs test/t65.test.mjs test/t67.test.mjs test/t70.test.mjs test/t71.test.mjs test/t78.test.mjs test/t88.test.mjs test/t96.test.mjs test/t99.test.mjs"
   },
   "dsh": {
     "bundle": {

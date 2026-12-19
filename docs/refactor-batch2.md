@@ -133,3 +133,5 @@ TC.poll.stopAll()           // 页面卸载/测试
 - 回滚：每步单独 commit；失败 revert 该步（新文件 + `<script>` 引用），不跨步混合；Batch2 全部完成前不删除旧 app.js。*本文档只读，未改代码。*
 
 > **t216 进展（0.10.42）**：H1 已完成——lib/dispatch.js 查表 113 个方法（由原 switch 机械抽取，行为/参数/400 形状不变），index 桥改为 dispatch(service, method, args)；新增 scripts/build-public.mjs（--check 只比对，实测 STALE→exit 1、重建后 VERIFIED→exit 0）；udit-bridge 改为读 dispatch 表；	est/t216.test.mjs 2 例；verify 5/5、npm test 255/255。
+
+> **t220 进展（0.10.43）**：H2 已完成——registerTools 抽到 lib/tools/register.js（export registerTools(ctx,deps)，4 个工具：launch/approve/status/ask，名称/描述/schema/文案逐字保留）；index 仅调用。提取时发现并修复一处原有缺陷：team_console_ask 的注册用了未定义变量 tools → 改为 ctx.tools.register（此前该工具实际未被注册）。test/t220.test.mjs 2 例；npm test 257/257、verify 5/5。
