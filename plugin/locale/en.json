@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Team console",
+    "description": "Adds a Team console entry to the sidebar. This build is a plugin skeleton: the panel shows whether the skeleton loaded, the dataDir, and the version, so the install chain and a clean uninstall can be verified. Team, member, and role screens are still prototypes.",
+    "detail": "docs/DETAIL.md"
+  }
+}

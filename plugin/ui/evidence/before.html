@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><style>
+html,body{margin:0;background:#10131a;color:#e6e8ee;font:13px/1.5 system-ui,"Segoe UI",sans-serif}body{padding:22px}.ev-wrap{max-width:1180px;margin:auto}.ev-title{font-size:18px;margin:0 0 12px}.ev-grid{display:grid;gap:18px}.ev-card{border:1px solid #2a3140;border-radius:10px;padding:12px;background:#141923}.ev-card h3{font-size:12px;color:#98a2b3;margin:0 0 8px}.badge{display:inline-block;border:1px solid #3a4252;border-radius:999px;padding:1px 7px;font-size:11px;color:#98a2b3}.message{border:1px solid #2a3140;border-left:3px solid #3a4252;border-radius:7px;background:#141923;padding:7px 9px;margin:6px 0}.row{display:grid;grid-template-columns:150px 130px 1fr;gap:6px;border-bottom:1px solid #2a3140;padding:3px 0;font-size:12px}.muted{color:#98a2b3}.field{display:flex;flex-direction:column;gap:3px;margin:6px 0;font-size:11.5px;color:#98a2b3}.input{border:1px solid #2a3140;border-radius:6px;background:#10131a;color:#e6e8ee;padding:5px 7px}.n{fill:#141923;stroke:#3a4252;stroke-width:1.5}.t{fill:#e6e8ee;font-size:10px}.s{fill:#98a2b3;font-size:9px}
+</style><div class="ev-wrap"><h1 class="ev-title">团队控制台 · 打磨静态证据（before：旧行为复现）</h1><div class="ev-grid">
+<div class="ev-card"><h3>C1 沟通流：每条消息挂“示例时间”徽章</h3>
+<div class="message"><b>架构师</b> <span class="badge">示例时间</span><span class="badge">指派</span><p>开始盘点三套系统。</p></div>
+<div class="message"><b>队长</b> <span class="badge">示例时间</span><span class="badge">成员直连</span><p>请同步进度。</p><script>const only=new URLSearchParams(location.search).get("section");if(only)document.querySelectorAll(".ev-card").forEach(card=>{const h=card.querySelector("h3");if(h&&!h.textContent.toLowerCase().includes(only))card.style.display="none"});</script></div></div>
+<div class="ev-card"><h3>T1 时间线：未开始行显示“开始 — 结束 — 耗时 —”</h3>
+<div class="row"><span class="muted">开始 —</span><span class="muted">结束 —</span><span class="muted">耗时 —</span></div>
+<div class="row"><span class="muted">开始 01:00</span><span class="muted">结束 —</span><span class="muted">耗时 —</span><script>const only=new URLSearchParams(location.search).get("section");if(only)document.querySelectorAll(".ev-card").forEach(card=>{const h=card.querySelector("h3");if(h&&!h.textContent.toLowerCase().includes(only))card.style.display="none"});</script></div></div>
+<div class="ev-card"><h3>M1 成员编辑：工具/写范围/提示词全部平铺</h3>
+<label class="field">成员名<input class="input" value="架构师"></label>
+<label class="field">角色<select class="input"><option>architect</option></select></label>
+<label class="field">模型<input class="input" value="skyze/deepseek-v4.1"></label>
+<label class="field">工具白名单<input class="input" value="read,write"></label>
+<label class="field">写范围<input class="input" value="D:/Projects/demo"></label>
+<label class="field">追加提示词<textarea class="input" rows="4">只读评审</textarea></label></div>
+<div class="ev-card"><h3>B1 DAG：单行标题截断过狠</h3>
+<svg width="620" height="110" viewBox="0 0 620 110"><g transform="translate(24,20)"><rect class="n" width="190" height="58" rx="8"/><text class="t" x="10" y="20">T1</text><text class="t" x="10" y="39">资产盘点：三套系统读写…</text><text class="s" x="180" y="49" text-anchor="end">已完成</text></g></svg></div>
+<script>const only=new URLSearchParams(location.search).get("section");if(only)document.querySelectorAll(".ev-card").forEach(card=>{const h=card.querySelector("h3");if(h&&!h.textContent.toLowerCase().includes(only))card.style.display="none"});</script></div></div>

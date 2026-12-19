@@ -1,0 +1,549 @@
+<!doctype html><meta charset="utf-8"><style>:root{--dsw-alias-bg-base:#10131a;--dsw-alias-bg-layer-1:#141923;--dsw-alias-bg-layer-2:#1b2230;--dsw-alias-bg-overlay:#1a2130;--dsw-alias-border-l1:#2a3140;--dsw-alias-border-l2:#3a465c;--dsw-alias-label-primary:#e6e8ee;--dsw-alias-label-secondary:#98a2b3;--dsw-alias-brand-primary:#5b8cff;--dsw-alias-state-success-primary:#3fb950;--dsw-alias-state-warn-primary:#d29922;--dsw-alias-state-error-primary:#f85149;--dsw-alias-state-idle-primary:#6e7681}html,body{margin:0;background:#10131a;color:#e6e8ee;font:13px/1.5 system-ui,"Segoe UI",sans-serif}body{padding:22px}.ev-wrap{max-width:1100px;margin:auto}.ev-title{font-size:18px;margin:0 0 12px}</style><div id="root"></div><script src="file:///C:/Users/Administrator/AppData/Local/Temp/react.js"></script><script src="file:///C:/Users/Administrator/AppData/Local/Temp/react-dom.js"></script><script>
+const __defs=new Map();const __define=(id,fn)=>__defs.set(id,fn);function __resolve(id,parent){if(!id.startsWith('.'))return id;const base=String(parent||'.');const dir=base.includes('/')?base.slice(0,base.lastIndexOf('/')):'';const parts=(dir+'/'+id).split('/');const out=[];for(const p of parts){if(!p||p==='.')continue;if(p==='..')out.pop();else out.push(p)}return './'+out.join('/')}const __cache=new Map();function req(id,parent='.'){const key=__resolve(id,parent);if(__cache.has(key))return __cache.get(key).exports;const fn=__defs.get(key);if(!fn)throw new Error('missing '+key);const m={exports:{}};__cache.set(key,m);fn(m,m.exports,(n)=>req(n,key),React);return m.exports}
+__define('./ui/format.js',function(module,exports,require,React){
+/* Shared formatting for the read-only team console (plain CommonJS module). */
+'use strict'
+
+function fmtTime(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function relTime(value) {
+  if (!value) return '—'
+  const then = new Date(value).getTime()
+  if (Number.isNaN(then)) return '—'
+  const diff = Date.now() - then
+  if (diff < 60_000) return '刚刚'
+  if (diff < 3_600_000) return Math.floor(diff / 60_000) + ' 分钟前'
+  if (diff < 86_400_000) return Math.floor(diff / 3_600_000) + ' 小时前'
+  return Math.floor(diff / 86_400_000) + ' 天前'
+}
+
+function fmtNum(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
+  if (Math.abs(value) >= 1000) {
+    const k = value / 1000
+    return (Math.abs(k) >= 100 ? Math.round(k) : k.toFixed(1).replace(/\.0$/, '')) + 'k'
+  }
+  return String(Math.round(value))
+}
+
+function truncate(value, max) {
+  const text = String(value ?? '')
+  return text.length > max ? text.slice(0, max - 1) + '…' : text
+}
+
+const TASK_STATES = {
+  done: '已完成', running: '执行中', blocked: '等待依赖', pending: '待派发',
+  failed: '失败', cancelled: '已取消', deleted: '已删除', in_progress: '执行中',
+  completed: '已完成', claimed: '已认领',
+}
+
+function stateLabel(state) {
+  return TASK_STATES[state] ?? state ?? '—'
+}
+
+function stateTone(state) {
+  if (state === 'completed' || state === 'done') return 'ok'
+  if (state === 'in_progress' || state === 'running' || state === 'claimed') return 'accent'
+  if (state === 'pending' || state === 'staged') return 'idle'
+  if (state === 'failed') return 'danger'
+  if (state === 'cancelled' || state === 'deleted') return 'muted'
+  if (state === 'blocked') return 'warn'
+  return 'muted'
+}
+
+function initial(name) {
+  const text = String(name ?? '').trim()
+  if (!text) return '?'
+  return Array.from(text)[0].toUpperCase()
+}
+
+function modelName(model) {
+  if (!model) return '—'
+  if (typeof model === 'string') return model
+  return model.model || model.provider || '—'
+}
+
+module.exports = { fmtTime, relTime, fmtNum, truncate, stateLabel, stateTone, initial, modelName }
+
+});
+__define('./ui/dag.js',function(module,exports,require,React){
+/* Pure DAG derivation for the read-only board. Copied from prototype/assets/dag.js. */
+'use strict'
+
+const STATE_ORDER = ['running', 'blocked', 'pending', 'failed', 'cancelled', 'done']
+const STATE_RANK = Object.fromEntries(STATE_ORDER.map((state, index) => [state, index]))
+
+function normalizeTask(task) {
+  return {
+    id: String(task.id ?? task.taskId ?? ''),
+    title: String(task.title ?? task.subject ?? task.id ?? ''),
+    status: String(task.status ?? 'pending'),
+    dependencies: Array.isArray(task.dependencies) ? task.dependencies.map(String) : [],
+    assignee: task.assignee ?? task.assigneeMemberId ?? null,
+    attempt: task.attempt ?? 1,
+  }
+}
+
+function deriveTaskStates(tasks) {
+  const list = (Array.isArray(tasks) ? tasks : []).map(normalizeTask)
+  const byId = new Map(list.map((task) => [task.id, task]))
+  const completed = new Set(list.filter((task) => task.status === 'completed' || task.status === 'done').map((task) => task.id))
+  const states = new Map()
+  for (const task of list) {
+    let state = task.status === 'in_progress' ? 'running' : task.status
+    if (state === 'completed') state = 'done'
+    if (state === 'claimed') state = 'running'
+    if (state === 'pending' && task.dependencies.some((dep) => !completed.has(dep))) state = 'blocked'
+    if (!STATE_RANK[state]) state = 'pending'
+    states.set(task.id, { state, blockedBy: task.dependencies.filter((dep) => !completed.has(dep)) })
+  }
+  return { tasks: list, byId, states, completed }
+}
+
+function detectCycle(tasks) {
+  const list = (Array.isArray(tasks) ? tasks : []).map(normalizeTask)
+  const indegree = new Map(list.map((task) => [task.id, 0]))
+  const outgoing = new Map(list.map((task) => [task.id, []]))
+  for (const task of list) {
+    for (const dep of task.dependencies) {
+      if (!indegree.has(dep)) continue
+      indegree.set(task.id, indegree.get(task.id) + 1)
+      outgoing.get(dep).push(task.id)
+    }
+  }
+  const queue = [...indegree.entries()].filter(([, n]) => n === 0).map(([id]) => id)
+  let seen = 0
+  while (queue.length) {
+    const id = queue.shift()
+    seen += 1
+    for (const next of outgoing.get(id) ?? []) {
+      indegree.set(next, indegree.get(next) - 1)
+      if (indegree.get(next) === 0) queue.push(next)
+    }
+  }
+  return seen !== list.length
+}
+
+function layerTasks(tasks) {
+  const list = (Array.isArray(tasks) ? tasks : []).map(normalizeTask)
+  if (detectCycle(list)) return { ok: false, reason: 'cycle', layers: [], tasks: list }
+  const byId = new Map(list.map((task) => [task.id, task]))
+  const remaining = new Set(list.map((task) => task.id))
+  const layers = []
+  while (remaining.size) {
+    const ready = [...remaining].filter((id) => (byId.get(id).dependencies ?? []).every((dep) => !remaining.has(dep)))
+    if (!ready.length) return { ok: false, reason: 'cycle', layers: [], tasks: list }
+    ready.sort((a, b) => a.localeCompare(b))
+    layers.push(ready.map((id) => byId.get(id)))
+    ready.forEach((id) => remaining.delete(id))
+  }
+  return { ok: true, layers, tasks: list }
+}
+
+function edgesOf(tasks) {
+  const list = (Array.isArray(tasks) ? tasks : []).map(normalizeTask)
+  const derived = deriveTaskStates(list)
+  const edges = []
+  for (const task of list) {
+    for (const dep of task.dependencies) {
+      if (!derived.byId.has(dep)) continue
+      edges.push({ from: dep, to: task.id, state: derived.states.get(dep).state === 'done' ? 'satisfied' : 'blocking' })
+    }
+  }
+  return edges
+}
+
+module.exports = { STATE_ORDER, STATE_RANK, normalizeTask, deriveTaskStates, detectCycle, layerTasks, edgesOf }
+
+});
+__define('./ui/collab.js',function(module,exports,require,React){
+/* Collaboration views: member cards, messages, timeline, chat. */
+'use strict'
+
+const format = require('./format.js')
+const dag = require('./dag.js')
+
+function Empty({ title, desc }) {
+  return React.createElement('div', { className: 'tc-empty', role: 'status' },
+    React.createElement('div', { className: 'tc-empty-title' }, title),
+    desc ? React.createElement('p', null, desc) : null)
+}
+
+function MemberCards({ team, run }) {
+  const members = team?.members ?? []
+  const runMembers = new Map((run?.members ?? []).map((m) => [m.memberId, m]))
+  const tasks = Array.isArray(run?.tasks) ? run.tasks : []
+  return React.createElement('div', { className: 'tc-member-cards' },
+    members.map((member) => {
+      const live = runMembers.get(member.id) || {}
+      const mine = tasks.filter((task) => task.assignee === member.id || task.assignee === member.memberId)
+      const done = mine.filter((task) => task.status === 'completed' || task.status === 'done').length
+      const failed = mine.filter((task) => task.status === 'failed').length
+      const cancelled = mine.filter((task) => task.status === 'cancelled').length
+      const running = mine.filter((task) => task.status === 'in_progress' || task.status === 'running').length
+      const ratio = mine.length ? Math.round((done / mine.length) * 100) : null
+      return React.createElement('details', { key: member.id, className: 'tc-member-card' },
+        React.createElement('summary', null,
+          React.createElement('strong', null, member.displayName),
+          React.createElement('span', { className: 'tc-muted tc-small' }, member.roleId),
+          React.createElement('span', { className: 'tc-spacer' }),
+          React.createElement('span', { className: 'tc-badge tc-badge--' + (live.status === 'failed' ? 'danger' : live.status === 'running' ? 'accent' : 'muted') }, format.stateLabel(live.status || (member.enabled === false ? 'disabled' : 'pending')))),
+        React.createElement('div', { className: 'tc-progress' },
+          React.createElement('span', { style: { width: (ratio ?? 0) + '%' } }),
+          React.createElement('em', null, ratio == null ? '暂无任务（—）' : ratio + '%（' + done + '/' + mine.length + '）')),
+        React.createElement('div', { className: 'tc-member-counts' },
+          React.createElement('span', null, '交付 ' + done), React.createElement('span', null, '失败 ' + failed),
+          React.createElement('span', null, '取消 ' + cancelled), React.createElement('span', null, '进行中 ' + running)),
+        React.createElement('div', { className: 'tc-row-actions' },
+          mine.length ? mine.map((task) => React.createElement('span', { key: task.id, className: 'tc-chip', title: task.title }, task.id + ' ' + format.stateLabel(task.status))) : React.createElement('span', { className: 'tc-muted tc-small' }, '无任务 chips（Run 无 tasks[]）')),
+        React.createElement('div', { className: 'tc-member-detail' },
+          React.createElement('div', null, '模型：' + format.modelName(member.overrides?.model)),
+          React.createElement('div', null, '工具：' + ((member.overrides?.tools?.allow || []).join(', ') || '—')),
+          React.createElement('div', null, '写范围：' + ((member.overrides?.writeScopes || []).join(', ') || '—')),
+          React.createElement('div', null, '会话：' + (live.sessionId || '—'))))
+    }))
+}
+
+const FILTERS = [
+  ['all', '全部'], ['assign', '指派'], ['report', '汇报'], ['direct', '成员直连'], ['system', '系统'],
+]
+function category(message) {
+  const kind = String(message?.kind || message?.type || '')
+  if (kind === 'prompt' || kind === 'assign' || kind === 'task') return 'assign'
+  if (kind === 'result' || kind === 'report') return 'report'
+  if (kind === 'system' || message?.from === 'system') return 'system'
+  if (message?.to && message?.from && message.to !== 'host') return 'direct'
+  return 'direct'
+}
+
+function MessageList({ messages, loading, error, onRetry }) {
+  const [filter, setFilter] = React.useState('all')
+  const [query, setQuery] = React.useState('')
+  const [read, setRead] = React.useState({})
+  if (loading) return React.createElement('div', { className: 'tc-loading', role: 'status' }, '正在读取 Host 消息…')
+  if (error) return React.createElement('div', { className: 'tc-error', role: 'alert' },
+    React.createElement('strong', null, '沟通流不可用'), React.createElement('p', null, error),
+    onRetry ? React.createElement('button', { type: 'button', className: 'tc-button', onClick: onRetry }, '重试') : null)
+  if (!messages || !messages.length) return React.createElement(Empty, { title: '还没有沟通消息', desc: 'Host runs.messages 返回 0 条；不会显示示例消息。' })
+  const filtered = messages.filter((m) => filter === 'all' || category(m) === filter).filter((m) => !query || JSON.stringify(m).toLowerCase().includes(query.toLowerCase()))
+  return React.createElement('div', { className: 'tc-stack' },
+    React.createElement('p', { className: 'tc-muted tc-small' }, '时间均为 Host 事件流原始时间（无逐条「示例时间」徽章）。'),
+    React.createElement('div', { className: 'tc-row-actions' },
+      FILTERS.map(([id, label]) => React.createElement('button', {
+        key: id, type: 'button', className: 'tc-tab' + (filter === id ? ' tc-tab--active' : ''),
+        onClick: () => setFilter(id),
+      }, label)),
+      React.createElement('input', { className: 'tc-input tc-search', placeholder: '搜索消息', value: query, onChange: (e) => setQuery(e.target.value) })),
+    filtered.length ? React.createElement('div', { className: 'tc-messages' }, filtered.map((message, index) => {
+      const key = message.id || message.at + ':' + index
+      const isRead = read[key]
+      return React.createElement('div', { key, className: 'tc-message' + (isRead ? '' : ' tc-message--unread'), onClick: () => setRead(Object.assign({}, read, { [key]: true })) },
+        React.createElement('div', { className: 'tc-message-head' },
+          React.createElement('b', null, message.from || '—'),
+          React.createElement('span', { className: 'tc-muted tc-small' }, '→ ' + (message.to || '—')),
+          React.createElement('span', { className: 'tc-badge tc-badge--muted' }, category(message)),
+          React.createElement('span', { className: 'tc-spacer' }),
+          React.createElement('span', { className: 'tc-muted tc-small' }, format.fmtTime(message.at))),
+        React.createElement('p', null, message.text || message.body || message.summary || '（无正文）'))
+    })) : React.createElement('p', { className: 'tc-muted' }, '当前筛选没有消息。'))
+}
+
+function Timeline({ events, tasks, run, loading, error, onRetry }) {
+  if (loading) return React.createElement('div', { className: 'tc-loading', role: 'status' }, '正在读取 Host 事件…')
+  if (error) return React.createElement('div', { className: 'tc-error', role: 'alert' },
+    React.createElement('strong', null, '时间线不可用'), React.createElement('p', null, error),
+    onRetry ? React.createElement('button', { type: 'button', className: 'tc-button', onClick: onRetry }, '重试') : null)
+  const list = Array.isArray(events) ? events : []
+  const derived = Array.isArray(tasks) ? tasks : []
+  const total = derived.length
+  const done = derived.filter((t) => t.status === 'completed' || t.status === 'done').length
+  const groups = new Map()
+  for (const event of list) {
+    const key = String(event.phase || event.stage || event.type || event.kind || 'event')
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(event)
+  }
+  const layout = derived.length ? dag.layerTasks(derived) : null
+  const taskLayers = layout && layout.ok ? layout.layers.map((layer, index) => {
+    const rows = layer.map((task) => {
+      const unstarted = !task.startedAt && (task.status === 'pending' || task.status === 'blocked')
+      return React.createElement('div', { key: task.id, className: 'tc-event' },
+        React.createElement('span', { className: 'tc-mono tc-small' }, task.id),
+        React.createElement('span', null, unstarted ? '未开始' : format.stateLabel(task.status)),
+        React.createElement('span', { className: 'tc-muted' }, task.title))
+    })
+    return React.createElement('details', { key: 'layer-' + index, className: 'tc-panel' },
+      React.createElement('summary', null, '依赖层 ' + (index + 1) + ' · ' + layer.length + ' 个任务'),
+      React.createElement('div', { className: 'tc-events' }, rows))
+  }) : []
+  return React.createElement('div', { className: 'tc-stack' },
+    React.createElement('div', { className: 'tc-panel tc-panel--tight' },
+      React.createElement('div', { className: 'tc-row-actions' },
+        React.createElement('strong', null, 'Run ' + (run?.id || '—')),
+        React.createElement('span', { className: 'tc-muted' }, '事件 ' + list.length + ' 条'),
+        React.createElement('span', { className: 'tc-spacer' }),
+        React.createElement('span', null, total ? '任务 ' + done + '/' + total + '（' + Math.round((done / total) * 100) + '%）' : '任务进度 —（无 tasks[]）')),
+      React.createElement('p', { className: 'tc-muted tc-small' }, 'derived 耗时缺失显示 —；阶段按 Host 事件 type/phase 分组。')),
+    taskLayers,
+    groups.size ? [...groups.entries()].map(([phase, items]) => React.createElement('details', { key: phase, className: 'tc-panel' },
+      React.createElement('summary', null, phase + ' · ' + items.length + ' 条'),
+      React.createElement('div', { className: 'tc-events' }, items.map((event, index) => React.createElement('div', { key: index, className: 'tc-event' },
+        React.createElement('span', { className: 'tc-mono tc-small' }, format.fmtTime(event.at)),
+        React.createElement('span', null, event.type || event.kind || '—'),
+        React.createElement('span', { className: 'tc-muted' }, event.detail || event.summary || '—')))))) 
+      : React.createElement(Empty, { title: '还没有事件', desc: 'Host runs.events 返回 0 条；不会显示示例事件。' }))
+}
+
+function Chat({ team, messages, run, loading, error, sendError, sendResult, onRetry, onSend, onCommand }) {
+  const [text, setText] = React.useState('')
+  const [showCommands, setShowCommands] = React.useState(false)
+  const [trigger, setTrigger] = React.useState(null)
+  const [cursor, setCursor] = React.useState(0)
+  const members = team?.members ?? []
+  const suggestions = trigger === '@' ? members : trigger === '#' ? (run?.tasks ?? []) : []
+  function send() {
+    if (!text.trim()) return
+    onSend(text)
+  }
+  function insert(token) { setText((value) => value + token); }
+  function insertSuggestion(item) {
+    const token = trigger === '@' ? '@' + (item.displayName || item.name) + ' ' : '#' + item.id + ' '
+    setText((value) => value + token)
+    setTrigger(null)
+    setCursor(0)
+  }
+  function changeText(event) {
+    const value = event.target.value
+    setText(value)
+    if (value.endsWith('@') || value.endsWith('#')) { setTrigger(value.slice(-1)); setCursor(0) }
+    else setTrigger(null)
+  }
+  function keyDown(event) {
+    if (!trigger) return
+    if (event.key === 'Escape') { setTrigger(null); return }
+    if (!suggestions.length) return
+    if (event.key === 'ArrowDown') { event.preventDefault(); setCursor((cursor + 1) % suggestions.length) }
+    else if (event.key === 'ArrowUp') { event.preventDefault(); setCursor((cursor - 1 + suggestions.length) % suggestions.length) }
+    else if (event.key === 'Enter') { event.preventDefault(); insertSuggestion(suggestions[cursor]) }
+  }
+  return React.createElement('div', { className: 'tc-chat' },
+    React.createElement('aside', { className: 'tc-chat-members' },
+      React.createElement('h3', null, '成员'),
+      members.map((member) => React.createElement('button', { key: member.id, type: 'button', className: 'tc-button tc-chat-member', onClick: () => insert('@' + member.displayName + ' ') }, member.displayName))),
+    React.createElement('section', { className: 'tc-chat-main' },
+      React.createElement('div', { className: 'tc-row-actions' },
+        React.createElement('strong', null, '群聊'),
+        React.createElement('span', { className: 'tc-badge tc-badge--ok' }, 'Host runs.sendMessage 已接通'),
+        React.createElement('span', { className: 'tc-muted tc-small' }, '发送到 captain 或 @成员/@all；结果以 Host 投递回执为准。')),
+      (loading || error) ? null : messages?.length
+        ? React.createElement('div', { className: 'tc-messages' }, messages.map((message, index) => React.createElement('div', { key: message.id || index, className: 'tc-message' },
+          React.createElement('b', null, message.from || '—'), React.createElement('p', null, message.text || message.body || '（无正文）'))))
+        : React.createElement(Empty, { title: '群聊没有消息', desc: 'Host runs.messages 返回 0 条；发送接口未接通。' }),
+      sendError ? React.createElement('p', { className: 'tc-error-text', role: 'alert' }, sendError) : null,
+      sendResult ? React.createElement('div', { className: 'tc-callout' },
+        '投递结果：成功 ' + (sendResult.delivered?.length ?? 0) + ' / 失败 ' + (sendResult.failed?.length ?? 0) +
+        ((sendResult.failed?.length ?? 0) ? '；失败：' + sendResult.failed.map((item) => (item.name || item.memberId || item.to) + '（' + (item.error || '—') + '）').join('、') : '')) : null,
+      React.createElement('div', { className: 'tc-chat-input' },
+        React.createElement('textarea', { className: 'tc-input', rows: 2, value: text, placeholder: '输入消息；输入 @ 选择成员、# 引用任务、/team 命令', onChange: changeText, onKeyDown: keyDown }),
+        trigger ? React.createElement('div', { className: 'tc-trigger-pop', role: 'listbox' },
+          suggestions.length ? suggestions.slice(0, 8).map((item, index) => React.createElement('button', {
+            key: item.id || item.memberId || index, type: 'button', role: 'option', 'aria-selected': index === cursor ? 'true' : 'false',
+            className: 'tc-trigger-item' + (index === cursor ? ' tc-trigger-item--active' : ''),
+            onClick: () => insertSuggestion(item),
+          }, trigger === '@' ? (item.displayName || item.name) : (item.id + ' · ' + item.title))) : React.createElement('span', { className: 'tc-muted tc-small' }, '没有可插入的' + (trigger === '@' ? '成员' : '任务'))) : null,
+        React.createElement('div', { className: 'tc-row-actions' },
+          React.createElement('button', { type: 'button', className: 'tc-button', onClick: () => setShowCommands(!showCommands) }, '/team'),
+          React.createElement('span', { className: 'tc-spacer' }),
+          React.createElement('button', { type: 'button', className: 'tc-button tc-button--primary', onClick: send }, '发送'))),
+      showCommands ? React.createElement('div', { className: 'tc-callout' }, '命令：/team status · /team pause · /team resume（本阶段仅提供命令面板；执行需 Host 服务）') : null,
+      onRetry ? React.createElement('button', { type: 'button', className: 'tc-button', onClick: onRetry }, '重试读取') : null))
+}
+
+module.exports = { MemberCards, MessageList, Timeline, Chat }
+
+});
+__define('./ui/panel.css.js',function(module,exports,require,React){
+/* Read-only team console styles. All colors come from host --dsw-alias-* tokens. */
+'use strict'
+
+module.exports = `
+.tc-page{display:flex;flex-direction:column;gap:16px;height:100%;box-sizing:border-box;padding:22px 26px;overflow:auto;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.5;background:var(--dsw-alias-bg-base)}
+.tc-head{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.tc-title{margin:0;font-size:16px;font-weight:600;letter-spacing:.01em}
+.tc-sub{margin:3px 0 0;color:var(--dsw-alias-label-secondary);font-size:12px}
+.tc-spacer{flex:1 1 auto}
+.tc-muted{color:var(--dsw-alias-label-secondary)}
+.tc-small{font-size:12px}
+.tc-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+.tc-stack{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tc-section-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.tc-section-head h2{margin:0;font-size:15px}
+.tc-team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.tc-team-card{appearance:none;text-align:left;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;cursor:pointer}
+.tc-team-card:hover{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}
+.tc-team-card:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.tc-team-card-head{display:flex;align-items:center;gap:8px;min-width:0}
+.tc-team-card-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-team-desc{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px;min-height:2.6em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tc-team-card-meta{display:flex;gap:10px;flex-wrap:wrap;color:var(--dsw-alias-label-secondary);font-size:11.5px}
+.tc-team-card-actions{display:flex;align-items:center;gap:5px;margin-top:2px}
+.tc-avatar{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;flex:none;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);font-size:11px;font-weight:600;color:var(--dsw-alias-label-secondary)}
+.tc-inline{display:inline-flex;align-items:center;gap:6px}
+.tc-badge{display:inline-flex;align-items:center;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:1px 7px;font-size:11px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);white-space:nowrap}
+.tc-badge--ok{color:var(--dsw-alias-state-success-primary);border-color:var(--dsw-alias-state-success-primary)}
+.tc-badge--warn{color:var(--dsw-alias-state-warn-primary);border-color:var(--dsw-alias-state-warn-primary)}
+.tc-badge--danger{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
+.tc-badge--accent{color:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}
+.tc-button{appearance:none;border:1px solid var(--dsw-alias-border-l1);border-radius:7px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;padding:4px 9px;cursor:pointer}
+.tc-button:hover{background:var(--dsw-alias-bg-layer-2)}
+.tc-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.tc-button:disabled{opacity:.45;cursor:not-allowed}
+.tc-button--quiet{border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary);padding-inline:2px}
+.tc-button--primary{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
+.tc-danger{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
+.tc-row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tc-panel{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);padding:12px 14px;min-width:0}
+.tc-panel--tight{padding:10px 12px}
+.tc-panel h3{margin:0 0 6px;font-size:13px}
+.tc-kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 14px}
+.tc-kv-row{display:contents}
+.tc-kv-key{color:var(--dsw-alias-label-secondary);font-size:12px}
+.tc-kv-value{min-width:0;word-break:break-word}
+.tc-member-strip{display:flex;gap:4px;flex-wrap:wrap}
+.tc-member-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:2px 7px;font-size:11.5px}
+.tc-tabs{display:flex;gap:2px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.tc-tab{appearance:none;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;padding:7px 10px;cursor:pointer}
+.tc-tab[aria-selected="true"]{color:var(--dsw-alias-label-primary);border-bottom-color:var(--dsw-alias-brand-primary)}
+.tc-tab:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.tc-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.tc-table th{text-align:left;color:var(--dsw-alias-label-secondary);font-weight:500;padding:4px 6px;border-bottom:1px solid var(--dsw-alias-border-l1);white-space:nowrap}
+.tc-table td{padding:6px;border-bottom:1px solid var(--dsw-alias-border-l1);vertical-align:top}
+.tc-table tr:last-child td{border-bottom:0}
+.tc-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tc-metric{display:flex;flex-direction:column;gap:1px;padding:8px 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);min-width:0}
+.tc-metric-label{font-size:10.5px;color:var(--dsw-alias-label-secondary)}
+.tc-metric-value{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-metric-sub{font-size:10.5px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-strip{display:flex;gap:4px;overflow-x:auto;padding:2px 0}
+.tc-strip-cell{flex:0 0 auto;min-width:72px;max-width:150px;display:flex;flex-direction:column;gap:1px;border:1px solid var(--dsw-alias-border-l1);border-left-width:3px;border-radius:5px;padding:3px 6px;font-size:10.5px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-strip-cell b{font-size:10px;color:var(--dsw-alias-label-primary);font-weight:600}
+.tc-strip-cell--ok{border-left-color:var(--dsw-alias-state-success-primary)}
+.tc-strip-cell--danger{border-left-color:var(--dsw-alias-state-error-primary)}
+.tc-strip-cell--warn{border-left-color:var(--dsw-alias-state-warn-primary)}
+.tc-strip-cell--accent{border-left-color:var(--dsw-alias-brand-primary)}
+.tc-strip-cell--idle{border-left-color:var(--dsw-alias-state-idle-primary)}
+.tc-strip--empty{flex-wrap:wrap;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:5px 8px}
+.tc-legend-item{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.tc-legend-dot{display:inline-block;width:7px;height:7px;border-radius:2px;border-left:3px solid var(--dsw-alias-state-idle-primary);background:var(--dsw-alias-bg-base)}
+.tc-dag-wrap{overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);padding:4px;cursor:grab;user-select:none;touch-action:none}
+.tc-dag--dragging{cursor:grabbing}
+.tc-dag-help{padding:9px 11px}
+.tc-dag-list{display:flex;flex-direction:column;gap:7px}
+.tc-dag-layer{border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:7px 9px}
+.tc-dag-layer h4{margin:0 0 5px;font-size:11px;color:var(--dsw-alias-label-secondary);font-weight:500}
+.tc-dag-row{display:grid;grid-template-columns:64px minmax(0,1fr) 90px auto;align-items:center;gap:7px;width:100%;border:0;border-top:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;text-align:left;padding:6px 2px;cursor:pointer}
+.tc-dag-row:first-of-type{border-top:0}
+.tc-dag-row:hover{background:var(--dsw-alias-bg-layer-2)}
+.tc-dag-row-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-menu{position:relative;display:inline-block}
+.tc-menu summary{list-style:none;cursor:pointer}
+.tc-menu summary::-webkit-details-marker{display:none}
+.tc-menu[open] summary{border-color:var(--dsw-alias-border-l2)}
+.tc-menu > button{position:absolute;right:0;top:calc(100% + 3px);z-index:5;white-space:nowrap;box-shadow:0 6px 18px color-mix(in srgb,var(--dsw-alias-bg-base) 60%,transparent)}
+.tc-dag{display:block;width:100%;height:auto;min-height:160px}
+.tc-dag-node{fill:var(--dsw-alias-bg-layer-1);stroke:var(--dsw-alias-border-l2);stroke-width:1.5}
+.tc-dag-node--done{stroke:var(--dsw-alias-state-success-primary)}
+.tc-dag-node--running{stroke:var(--dsw-alias-brand-primary)}
+.tc-dag-node--blocked,.tc-dag-node--pending{stroke:var(--dsw-alias-state-warn-primary)}
+.tc-dag-node--failed{stroke:var(--dsw-alias-state-error-primary)}
+.tc-dag-node--cancelled{stroke:var(--dsw-alias-state-idle-primary);stroke-dasharray:4 3}
+.tc-dag-id{fill:var(--dsw-alias-label-secondary);font-size:10px;font-family:ui-monospace,monospace}
+.tc-dag-title{fill:var(--dsw-alias-label-primary);font-size:10px}
+.tc-dag-state{fill:var(--dsw-alias-label-secondary);font-size:9px}
+.tc-dag-edge{fill:none;stroke:var(--dsw-alias-border-l2);stroke-width:1.6}
+.tc-dag-edge--satisfied{stroke:var(--dsw-alias-state-success-primary);opacity:.75}
+.tc-dag-edge--blocking{stroke:var(--dsw-alias-state-warn-primary)}
+.tc-empty,.tc-error{padding:18px;border:1px dashed var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);display:flex;flex-direction:column;gap:5px}
+.tc-empty-title{font-weight:600}
+.tc-empty p,.tc-error p{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px}
+.tc-error{border-style:solid;border-color:var(--dsw-alias-state-error-primary)}
+.tc-error strong{color:var(--dsw-alias-state-error-primary)}
+.tc-callout{padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:12px}
+.tc-callout--warn{border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-state-warn-primary)}
+.tc-loading{padding:16px;color:var(--dsw-alias-label-secondary);font-size:12px}
+.tc-run-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.tc-pre{white-space:pre-wrap;margin:0;font-size:12.5px}
+.tc-project-filter{min-width:150px;max-width:240px}
+.tc-banner{padding:7px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:12px}
+.tc-input{box-sizing:border-box;width:100%;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;padding:5px 7px}
+.tc-input:focus{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px}
+.tc-scroll-text{max-height:40vh;overflow:auto;resize:vertical}
+.tc-field{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--dsw-alias-label-secondary)}
+.tc-check{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-primary)}
+.tc-modal-backdrop{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:color-mix(in srgb,var(--dsw-alias-bg-base) 62%,transparent);animation:tc-fade 120ms ease-out}
+.tc-modal{width:min(520px,calc(100vw - 28px));max-height:min(82vh,720px);overflow:auto;display:flex;flex-direction:column;gap:9px;padding:16px 18px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-overlay);box-shadow:0 18px 50px color-mix(in srgb,var(--dsw-alias-bg-base) 60%,transparent);animation:tc-rise 160ms ease-out}
+@keyframes tc-fade{from{opacity:0}to{opacity:1}}
+@keyframes tc-rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.tc-modal h2{margin:0 0 2px;font-size:15px}
+.tc-modal-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:5px;padding-top:9px;border-top:1px solid var(--dsw-alias-border-l1)}
+.tc-error-text{margin:0;color:var(--dsw-alias-state-error-primary);font-size:12px}
+.tc-tab--active{color:var(--dsw-alias-label-primary);border-bottom-color:var(--dsw-alias-brand-primary)}
+.tc-search{max-width:220px;margin-left:auto}
+.tc-member-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.tc-member-card{border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-1);padding:9px 11px}
+.tc-member-card summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none}
+.tc-member-card summary::-webkit-details-marker{display:none}
+.tc-progress{position:relative;display:flex;align-items:center;height:16px;margin:7px 0 5px;border:1px solid var(--dsw-alias-border-l1);border-radius:5px;background:var(--dsw-alias-bg-base);overflow:hidden}
+.tc-progress span{display:block;height:100%;background:var(--dsw-alias-brand-primary);opacity:.3}
+.tc-progress em{position:absolute;inset:0;display:grid;place-items:center;font-size:10px;font-style:normal;color:var(--dsw-alias-label-secondary)}
+.tc-member-counts{display:flex;gap:9px;flex-wrap:wrap;font-size:11px;color:var(--dsw-alias-label-secondary)}
+.tc-member-detail{display:flex;flex-direction:column;gap:2px;margin-top:7px;padding-top:6px;border-top:1px solid var(--dsw-alias-border-l1);font-size:11px;color:var(--dsw-alias-label-secondary)}
+.tc-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.tc-command-bar{border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1)}
+.tc-command-bar summary{cursor:pointer;list-style:none;padding:5px 9px;font-size:11.5px;color:var(--dsw-alias-label-secondary)}
+.tc-command-bar summary::-webkit-details-marker{display:none}
+.tc-command-row{display:flex;gap:6px;align-items:center;padding:7px 9px;border-top:1px solid var(--dsw-alias-border-l1)}
+.tc-filterbar{display:grid;grid-template-columns:minmax(150px,1fr) repeat(4,minmax(100px,150px));gap:6px;align-items:center}
+@media (max-width:700px){.tc-filterbar{grid-template-columns:1fr 1fr}.tc-filterbar > :first-child{grid-column:1/-1}}
+.tc-builder-members{display:flex;flex-direction:column;gap:6px}
+.tc-builder-member{border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);padding:6px 8px}
+.tc-builder-member summary{display:flex;align-items:center;gap:7px;cursor:pointer;list-style:none;font-size:12px}
+.tc-builder-member summary::-webkit-details-marker{display:none}
+.tc-builder-member[open] summary{margin-bottom:7px;padding-bottom:5px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.tc-tool-group{display:flex;flex-direction:column;gap:3px;padding:4px 0;border-top:1px solid var(--dsw-alias-border-l1);font-size:11px;color:var(--dsw-alias-label-secondary)}
+.tc-tool-group:first-of-type{border-top:0}
+.tc-chip{display:inline-flex;align-items:center;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;padding:1px 6px;font-size:10.5px;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.tc-messages{display:flex;flex-direction:column;gap:6px}
+.tc-message{border:1px solid var(--dsw-alias-border-l1);border-left:3px solid var(--dsw-alias-border-l2);border-radius:7px;background:var(--dsw-alias-bg-layer-1);padding:7px 9px;cursor:pointer}
+.tc-message--unread{border-left-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}
+.tc-message-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tc-message p{margin:3px 0 0;font-size:12px;white-space:pre-wrap}
+.tc-events{display:flex;flex-direction:column;gap:3px;margin-top:6px}
+.tc-event{display:grid;grid-template-columns:150px 130px 1fr;gap:6px;font-size:11.5px;border-bottom:1px solid var(--dsw-alias-border-l1);padding:3px 0}
+.tc-chat{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:start}
+.tc-chat-members{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1)}
+.tc-chat-members h3{margin:0 0 3px;font-size:12px}
+.tc-chat-member{text-align:left;font-size:11.5px}
+.tc-chat-main{display:flex;flex-direction:column;gap:7px;min-width:0}
+.tc-chat-input{display:flex;flex-direction:column;gap:5px}
+.tc-trigger-pop{display:flex;flex-direction:column;max-height:180px;overflow:auto;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;background:var(--dsw-alias-bg-overlay);box-shadow:0 8px 20px color-mix(in srgb,var(--dsw-alias-bg-base) 55%,transparent);padding:3px}
+.tc-trigger-item{text-align:left;border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;padding:4px 6px;border-radius:5px;cursor:pointer}
+.tc-trigger-item--active,.tc-trigger-item:hover{background:var(--dsw-alias-bg-layer-2)}
+@media (max-width:700px){.tc-chat{grid-template-columns:1fr}.tc-member-cards{grid-template-columns:1fr}.tc-event{grid-template-columns:1fr}}
+@media (max-width:900px){.tc-page{padding:16px}.tc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.tc-team-grid{grid-template-columns:1fr}.tc-table{display:block;overflow-x:auto}}
+@media (max-width:600px){.tc-metrics{grid-template-columns:1fr}}
+`
+
+});
+document.head.insertAdjacentHTML('beforeend','<style>'+req('./ui/panel.css.js')+'</style>');const C=req('./ui/collab.js');
+const team={id:'t_demo',displayName:'演示团队',members:[{id:'m1',displayName:'架构师',roleId:'architect'},{id:'m2',displayName:'QA',roleId:'qa-engineer'}]};
+const run={id:'r_demo',projectKey:'ws1_demo',state:'running',tasks:[{id:'T1',title:'资产盘点'},{id:'T2',title:'目标架构'}]};
+const msgs=[{id:'m1',from:'架构师',to:'captain',kind:'prompt',text:'开始盘点三套系统的端口与数据流。',at:'2026-12-15T01:00:00Z'},{id:'m2',from:'队长',to:'@all',kind:'user-message',text:'请同步进度。',at:'2026-12-15T01:02:00Z'}];
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement('div',{className:'ev-wrap'},React.createElement('h1',{className:'ev-title'},'群聊静态证据（Host runs.sendMessage 已接通）'),React.createElement(C.Chat,{team,messages:msgs,run,loading:false,error:'',sendError:'',sendResult:{delivered:[{to:'sess_1'}],failed:[]},onSend(){},onRetry(){}})));
+</script>

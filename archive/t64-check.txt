@@ -1,0 +1,17 @@
+PASS  package name — @local/dsh-team-console
+PASS  package type=module — module
+PASS  dsh.bundle.patch — ./cordis.patch.yml
+PASS  dsh.client — web; inject=3
+PASS  exports — index.js / client.js / locale / icon
+PASS  patch row — id=team-console
+PASS  client slot ids agree — main key = sidebar id = team-console
+PASS  version strings agree — 0.8.5
+PASS  host entry does no direct file IO — index.js 只做编排
+PASS  storage modules present — errors, fsx, lock, layout, jsonl, quarantine, validate, store, roles, launch, agent-host, project, roles-store, data-io, builder
+PASS  role mirror is read-only by design — mirror.readOnly / sha256 / history / 文档口径
+PASS  storage invariants in code — atomic/fsync/rename×3, CAS=409, window=200, read-only, layout=2
+PASS  tests present — store.test.mjs, audit.test.mjs, recovery.test.mjs, roles.test.mjs, launch.test.mjs, project.test.mjs, t51.test.mjs, t53.test.mjs, t55.test.mjs, t61.test.mjs
+PASS  locale meta — zh + en
+PASS  icon — 462 B
+
+15 checks passed

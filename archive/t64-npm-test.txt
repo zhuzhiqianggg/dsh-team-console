@@ -1,0 +1,72 @@
+npm warn Unknown user config "home". This will stop working in the next major version of npm.
+
+> @local/dsh-team-console@0.8.5 test
+> node --test test/store.test.mjs test/audit.test.mjs test/recovery.test.mjs test/roles.test.mjs test/launch.test.mjs test/project.test.mjs test/t51.test.mjs test/t53.test.mjs test/t55.test.mjs test/t61.test.mjs
+
+✔ 审计 200 条窗口：250 条 → 活跃 200 + 归档 50 (8153.2997ms)
+✔ 审计只追加：归档文件逐轮增长、不重写 (5836.8146ms)
+✔ 审计追加也会 bump 团队 revision（auditSummary 在 team.json 内） (83.1158ms)
+✔ launch 只建 staged，不创建任何会话（第二道闸） (339.0444ms)
+✔ approve 真起成员：running + sessionId/model/startedAt 落盘 + 角色注入 (590.2391ms)
+✔ 成员起不来 → 整个 Run failed，绝不 running (427.8403ms)
+✔ pause 中断全部在跑成员；resume 只唤醒有未收尾任务的成员 (1047.4037ms)
+✔ 没有任何未收尾任务时 resume 唤醒 0 人（不会凭空拉起） (651.7516ms)
+✔ waitForLiveParent：启动期无根会话时等待，首个会话出现后继续；超时返回 null (1.1535ms)
+✔ projectKey：ws1_ + sha256(归一化路径) 前 12 位，写法差异归一 (3.0127ms)
+✔ 两个项目并发建 run：各自 CAS 自己的 runs/<k>/index.json，互不覆盖 (699.1112ms)
+✔ 删除 A 的 run 不影响 B；索引不残留幽灵条目 (412.9822ms)
+✔ 团队级计数：项目数/运行数/active/lastRunAt，且不含 token/耗时字段 (749.6793ms)
+✔ 索引 upsert 幂等：内容不变不 bump revision (263.8143ms)
+✔ 迁移 v1→v2：复制不改写、幂等、可回滚 (706.685ms)
+✔ 坏 team.json：移入 quarantine + layout.incidents 记录，列表不整体失败 (271.7ms)
+✔ 半写临时文件（模拟进程被杀）被忽略，不覆盖已提交数据 (307.1288ms)
+✔ layoutVersion 不匹配：拒绝写入并提示，不自动迁移 (184.5092ms)
+✔ 写锁被占用：第二个 store 只读，且不影响持有者 (276.6045ms)
+✔ 损坏的 index.json：隔离后自动重建 (196.9547ms)
+✔ layout.json 损坏：隔离并按 v2 重建，不丢团队数据 (185.2571ms)
+✔ 坏 team.json 在只读模式下不移动文件（安全优先） (158.4621ms)
+✔ dry-run：只出清单不写文件，sha256 与源一致 (24.7593ms)
+✔ apply：写 3 个角色文件，prompt 逐字节保留 + sha256 校验 + 只读镜像标记 (128.8789ms)
+✔ 幂等：第二次 apply 全跳过，revision 不变、不写 history (171.7274ms)
+✔ 改一个 prompt：只更新该角色，revision+1 并写 history（旧版本 + 来源 sha） (233.6193ms)
+✔ 源文件损坏 / 字段缺失：原样报错，不落盘 (18.1179ms)
+✔ 真实 roles.json：dry-run 只读（不改源、不写目标） (6.2694ms)
+ℹ 真实源：revision 2、8 个角色、sha f5d3482a0478
+✔ 初始化：layout.json v2 + 完整目录树 (70.0359ms)
+✔ 创建团队：team.json / audit.jsonl / learnings.jsonl / 索引 (184.0545ms)
+✔ 更新与 CAS：旧 revision → tc/conflict（409），不落盘 (273.2375ms)
+✔ 归档：幂等，索引 archived 标记 (241.8042ms)
+✔ 成员 upsert / remove：CAS、重名拒绝、成员×项目目录 (305.2905ms)
+✔ 索引可重建：删掉 index.json 后 list() 自动重建 (288.004ms)
+✔ 100 个团队并发创建：CAS 不丢更新 (3116.0279ms)
+ℹ 100 并发创建耗时 2973 ms
+✔ 非法入参：空名 / 超长 / 非法 id (37.0452ms)
+✔ teams.remove：未归档拒绝；归档后可物理删除，索引清除并留 incident (441.3138ms)
+✔ roles.list/get：镜像角色带 readOnly，用户角色 source=user (190.0867ms)
+✔ roles.update：镜像角色被复制成用户副本（本体不动）；用户角色原地 +1 (266.2407ms)
+✔ roles.delete：被成员引用拒绝并返回引用；未引用可删；镜像拒绝 (285.8877ms)
+✔ roles.duplicate / bind：新 id 复制；bind 连带更新 roleName 并 bump 团队 revision (314.7369ms)
+✔ data.export：版本号 + sha256 + teams/roles/projects (192.724ms)
+✔ data.import：merge 跳过已存在、新增缺失；overwrite 覆盖并 +1 (291.8655ms)
+✔ data.import：版本不支持 / 校验和不符 → 拒绝且不落盘；写失败整体回滚 (430.0276ms)
+✔ data.clearSample：只清 ext.sample 团队，真实团队不动 (383.9008ms)
+✔ sendMessage：默认投给队长根会话，messages.jsonl 记 delivered (619.0386ms)
+✔ sendMessage：定向投给成员走 subagents.sendMessage（fake host 记录 sessionId） (590.2ms)
+✔ sendMessage：成员不存在抛 tc/no-session，失败原文落盘 (463.4942ms)
+✔ sendMessage @all：逐个投递，未激活成员进 failed（不广播） (651.7953ms)
+✔ builder.apply：原子创建团队 + 成员，返回 teamId/members/revision (175.0705ms)
+✔ builder.apply 原子性：第二个成员非法 → 团队完全不落库 (158.3917ms)
+✔ builder.apply 校验：保留名 / 工具越权 / project-leak (147.9419ms)
+✔ teams.remove：删除前把 audit.jsonl 归档到 archive/teams/<id>/，内容与删除前一致 (561.4475ms)
+✔ teams.remove：审计归档失败 → 中止删除，团队仍在，返回 tc/audit-archive-failed (361.3779ms)
+✔ 首轮 prompt 含完整 team_task_list / team_task_update，且无 \t、\team 等损坏片段 (558.65ms)
+✔ 版本一致性：package.json / index.js / client.js / README 同一版本号 (5.387ms)
+✔ 测试脚本清单覆盖全部 *.test.mjs（npm test 与 node --test 数一致） (2.5049ms)
+ℹ tests 57
+ℹ suites 0
+ℹ pass 57
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14235.745

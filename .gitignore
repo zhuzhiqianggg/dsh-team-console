@@ -1,0 +1,7 @@
+node_modules/
+plugin/node_modules/
+screenshots-e2e/
+*.log
+*.log.err
+.DS_Store
+Thumbs.db

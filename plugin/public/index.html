@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>团队控制台 · phase-1 原型</title>
+<meta name="description" content="DSH 团队控制台前端原型：团队、成员、角色库、一键拉起（模拟）。数据保存在浏览器 localStorage。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233f5fd6'/%3E%3Ctext x='16' y='21' font-size='12' font-family='sans-serif' fill='white' text-anchor='middle'%3ETC%3C/text%3E%3C/svg%3E">
+<script>
+  /* 首屏前应用主题，避免闪烁；键名与 assets/model.js 的 THEME_KEY 一致。 */
+  try {
+    var savedTheme = localStorage.getItem('team-console:theme');
+    if (!savedTheme) savedTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = savedTheme;
+  } catch (err) {
+    document.documentElement.dataset.theme = 'light';
+  }
+</script>
+<link rel="stylesheet" href="assets/app.css?v=0.9.1-t291">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主内容</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#/teams" aria-label="团队控制台首页">
+      <span class="brand-mark" aria-hidden="true">TC</span>
+      <span class="brand-text">
+        <strong>团队控制台</strong>
+        <span class="brand-sub">Host teamConsole</span>
+      </span>
+    </a>
+
+    <nav class="main-nav" aria-label="主导航">
+      <a href="#/projects" data-nav="projects">项目</a>
+      <a href="#/teams" data-nav="teams">团队</a>
+      <a href="#/architecture" data-nav="architecture">架构</a>
+      <a href="#/data" data-nav="data">数据</a>
+    </nav>
+
+    <div class="topbar-actions">
+      <button id="inbox-btn" class="btn btn-ghost" type="button" data-action="inbox.open" title="收件箱">收件箱 <span class="badge badge-muted">0</span></button>
+      <button id="attention-btn" class="btn btn-ghost" type="button" title="需要你处理" hidden>需要你处理 <span class="badge badge-warn" id="attention-count">0</span></button>
+      <button id="command-btn" class="btn btn-ghost" type="button" data-action="ui.openConsole" title="Ctrl/⌘ + K">⌘K 命令</button>
+      <details class="topbar-more">
+        <summary class="btn btn-ghost" title="更多">…</summary>
+        <div class="topbar-more-list">
+          <button id="export-btn" class="btn btn-ghost" type="button" data-action="data.export" title="导出全部团队与角色为 JSON">导出 JSON</button>
+          <button id="import-btn" class="btn btn-ghost" type="button" data-action="data.import">导入 JSON</button>
+          <button id="theme-btn" class="btn btn-ghost" type="button" data-action="ui.setTheme" aria-pressed="false" title="切换浅色 / 深色（快捷键 Alt + T）"><span class="theme-btn-label">深色</span></button>
+          <button id="help-btn" class="btn btn-ghost" type="button" data-action="ui.openHelp" aria-haspopup="dialog" title="快捷键说明（?）">快捷键</button>
+          <button id="lang-btn" class="btn btn-ghost" type="button" title="中 / EN">中 / EN</button>
+          <a href="#/activity" class="btn btn-ghost nav-more-link">活动</a>
+          <a href="#/usage" class="btn btn-ghost nav-more-link">用量</a>
+          <a href="#/demand" class="btn btn-ghost nav-more-link">需求</a>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<div id="notices" class="notices" aria-live="polite"></div>
+<div id="status-strip" class="status-strip" role="status" aria-label="系统状态条"></div>
+
+<div id="stale-banner" class="stale-banner" role="status" hidden></div>
+<div class="console-body">
+<main id="main" tabindex="-1" aria-busy="true">
+  <div class="boot-skeleton" aria-label="正在加载团队数据">
+    <div class="sk sk-title"></div>
+    <div class="sk-row">
+      <div class="sk sk-card"></div>
+      <div class="sk sk-card"></div>
+      <div class="sk sk-card"></div>
+    </div>
+  </div>
+</main>
+<aside id="right-rail" class="right-rail" aria-label="结论与证据"></aside>
+</div>
+<div id="status-bar" class="status-bar" role="contentinfo" aria-label="状态栏"></div>
+
+<footer class="footer">
+  <p>
+    <span class="pill pill-phase">Host teamConsole</span>
+    <span id="footer-note">数据保存在本机 localStorage；「拉起团队」为模拟流程，不会启动真实 DSH 会话。</span>
+    字段对齐 02-data-model.md；模板 id / 工具名按宿主实况。
+  </p>
+</footer>
+
+<div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="false"></div>
+<div id="dialog-root" class="dialog-root"></div>
+
+<noscript>
+  <p class="noscript">此原型需要启用 JavaScript 才能运行。</p>
+</noscript>
+
+<script src="assets/model.js?v=0.9.1-t291"></script>
+<script src="assets/fixtures.js?v=0.9.1-t291"></script>
+<script src="assets/dag.js?v=0.9.1-t291"></script>
+<script src="assets/metrics.js?v=0.9.1-t291"></script>
+<script src="assets/collab.js?v=0.9.1-t291"></script>
+<script src="assets/storage.js?v=0.9.1-t291"></script>
+<script>if(location.pathname.indexOf("/api/team-console/ui/")===0){window.__TC_REMOTE__=true;window.__TC_API="/api/team-console/api";}</script>
+<script src="assets/host.js?v=0.9.1-t291"></script>
+<script src="assets/ui.js?v=0.9.1-t291"></script>
+<script src="assets/actions.js?v=0.9.1-t291"></script>
+<script src="assets/views-teams.js?v=0.9.1-t291"></script>
+<script src="assets/views-team.js?v=0.9.1-t291"></script>
+<script src="assets/views-roles.js?v=0.9.1-t291"></script>
+<script src="assets/views-data.js?v=0.9.1-t291"></script>
+<script src="assets/views-board.js?v=0.9.1-t291"></script>
+<script src="assets/views-collab.js?v=0.9.1-t291"></script>
+<script src="assets/builder.js?v=0.9.1-t291"></script>
+<script src="assets/views-builder.js?v=0.9.1-t291"></script>
+<script src="assets/app.js?v=0.9.1-t291"></script>
+</body>
+</html>

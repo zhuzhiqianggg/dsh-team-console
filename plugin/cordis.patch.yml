@@ -1,0 +1,8 @@
+# team-console bundle patch：只插入这一行 Host 入口。
+# Client 半由本包 package.json 的 `dsh.client` 声明自动发现，无需在此登记。
+#
+# id 说明：`team-console` 与既有 `agent-teams`（@nanmicoder/dsh-agent-teams）、
+# `agent-roles`（@delthin/dsh-agent-roles）都不冲突；profile 里也没有同名行。
+- insert:
+    - id: team-console
+      name: '@local/dsh-team-console'
