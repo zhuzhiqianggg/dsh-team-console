@@ -71,7 +71,7 @@ function createPlugin(Panel) {
     }, [])
     // 语言：父页 ?lang=en 透传给 iframe（否则只有 after 点击「中 / EN」写 localStorage 才生效）
     const parentLang = (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('lang')) || ''
-    const src = '/api/team-console/ui/index.html?v=' + encodeURIComponent((typeof VERSION !== 'undefined' ? VERSION : '0.9.1') + '-t303')
+    const src = '/api/team-console/ui/index.html?v=' + encodeURIComponent((typeof VERSION !== 'undefined' ? VERSION : '0.9.1') + '-t304')
       + '&theme=' + theme + (parentLang === '' ? '' : '&lang=' + encodeURIComponent(parentLang))
     React.useEffect(() => {
       if (!frame || typeof window === 'undefined') return undefined
