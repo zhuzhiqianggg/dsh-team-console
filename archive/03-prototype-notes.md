@@ -1,6 +1,6 @@
 
-### 20.96 t222：views-projects + core/router
-- 新增 views-projects.js create(ctx)：projectsPage/newProjectPage/projectWorkspace（原 app 425 行迁出），app 门面转调。
-- 新增 core/router.js create(ctx)：parseHash/titleFor/routeKey；render/navigate 委托 ctx（render 调度仍留在 app 组合根，未整体迁移）。
-- app.js 1545→1080 行（≤1100）；index 引入；?v=t298；build-public/client；verify 全通过；截图 t222-projects/light/dark。
-- 修复迁移时 projectsPage 内嵌 helper 边界错位导致 newProjectPage 未定义；运行 #/projects 与 #/projects/:key 正常，console 0 error。
+### 20.97 t226（部分）：views/team 初拆
+- 新增 views/team/tabs.js（TABS）、views/team/members.js（create(ctx).profileForm）；views-team 改为 TC.views.team.tabs/members 引用；profileForm 对外签名不变。
+- views-team.js 1409→1279；未达每文件 ≤400，overview/runs/settings/shared 未拆。
+- index 引 scripts；?v=t302；build-public/client；verify 全通过；#/teams 正常。
+- 未产出浅/深截图与六页签 console 清单。
